@@ -823,7 +823,7 @@ print_plan() {
 
 confirm_default_yes() {
     local prompt="$1" answer=""
-    read -r -p "$prompt [Y/n] " answer || return 1
+    read -r -p "$prompt [Y/n] " answer </dev/tty || return 1
     answer="${answer,,}"
     case "$answer" in
         ""|y|yes) return 0 ;;
@@ -1163,7 +1163,7 @@ main() {
         printf 'Запустите скрипт от root или через sudo.\n' >&2
         return 1
     fi
-    if [[ ! -t 0 || ! -t 1 ]]; then
+    if [[ ! -t 1 || ! -r /dev/tty || ! -w /dev/tty ]]; then
         printf 'Нужен интерактивный терминал: скрипт запрашивает два подтверждения.\n' >&2
         return 1
     fi
@@ -1274,6 +1274,6 @@ main() {
     fi
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+if [[ "${BASH_SOURCE[0]-}" == "$0" || -z "${BASH_SOURCE[0]-}" ]]; then
     main "$@"
 fi
