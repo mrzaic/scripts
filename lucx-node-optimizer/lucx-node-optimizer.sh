@@ -13,6 +13,10 @@ SWAP_FILE="/swapfile"
 SWAP_SIZE_KB=2097152
 BACKUP_ROOT="/var/backups/lucx-node-optimizer"
 MANAGED_MARKER="# Managed by LucX Node Optimizer ${VERSION}. Do not edit by hand."
+COLOR_CYAN=""
+COLOR_YELLOW=""
+COLOR_WHITE=""
+COLOR_RESET=""
 
 OS_ID=""
 OS_PRETTY=""
@@ -267,6 +271,15 @@ network_listen_queue_target() {
     [[ "$target" -gt "$cpu_cap" ]] && target="$cpu_cap"
     [[ "$target" -lt 2048 ]] && target=2048
     printf '%s' "$target"
+}
+
+configure_colors() {
+    if [[ -t 1 && -n "${TERM:-}" && "$TERM" != "dumb" && -z "${NO_COLOR:-}" ]]; then
+        COLOR_CYAN=$'\033[1;36m'
+        COLOR_YELLOW=$'\033[1;33m'
+        COLOR_WHITE=$'\033[1;37m'
+        COLOR_RESET=$'\033[0m'
+    fi
 }
 
 add_default_sysctl_candidate() {
@@ -761,23 +774,39 @@ inventory_sysctls() {
 }
 
 print_snapshot() {
-    printf '\nLucX Node Optimizer %s\n' "$VERSION"
-    printf 'ОС: %s (ID=%s)\n' "$OS_PRETTY" "$OS_ID"
-    printf 'Ядро: %s; CPU: %s (%s потоков); RAM: %s\n' "$KERNEL" "$CPU_MODEL" "$CPU_CORES" "$MEM_TOTAL"
-    printf 'Сетевые адаптеры и очереди:\n'
+    local color_cyan="$COLOR_CYAN" color_white="$COLOR_WHITE" color_reset="$COLOR_RESET"
+    if [[ ! -t 1 ]]; then
+        color_cyan=""
+        color_white=""
+        color_reset=""
+    fi
+    printf '\n%s======================================================================%s\n' "$color_cyan" "$color_reset"
+    printf '%s             LucX Node Optimizer — оптимизация сетевого стека%s\n' "$color_cyan" "$color_reset"
+    printf '%s======================================================================%s\n' "$color_cyan" "$color_reset"
+    printf '\n%sОС: %s (ID=%s)%s\n' "$color_white" "$OS_PRETTY" "$OS_ID" "$color_reset"
+    printf '%sЯдро: %s; CPU: %s (%s потоков); RAM: %s%s\n' "$color_white" "$KERNEL" "$CPU_MODEL" "$CPU_CORES" "$MEM_TOTAL" "$color_reset"
+    printf '%sСетевые адаптеры и очереди:%s\n' "$color_white" "$color_reset"
     inventory_nics
 }
 
 print_plan() {
-    printf '\nАвтонастройка сервера под TCP/UDP VPN: Xray/VLESS, AmneziaWG и похожие протоколы.\n'
-    printf 'Настрою BBR + fq, буферы, очереди, keepalive и лимиты; добавлю swap на малой RAM, если сервер подходит.\n'
-    printf 'Обновлю пакеты и ограничу журналы. SSH, firewall, маршруты, DNS и конфиг панели не меняю.\n'
-    printf 'Примечание: apt upgrade нельзя откатить этим скриптом.\n'
+    printf '\n%sАвтонастройка Debian/Ubuntu для VLESS/Xray, AmneziaWG и других TCP/UDP VPN.%s\n' "$COLOR_YELLOW" "$COLOR_RESET"
+    printf '%sУстановленная панель для работы не требуется. После плана нажмите Enter, чтобы применить настройки.%s\n\n' "$COLOR_YELLOW" "$COLOR_RESET"
+    printf '%sПлан действий:%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Попробую включить BBR + fq и сохраню настройки для следующей загрузки, если нет конфликта.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Подберу TCP/UDP-буферы и очереди по RAM, CPU и числу RX-очередей.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Настрою TCP Fast Open, keepalive и общий лимит файловых дескрипторов.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Подготовлю LimitNOFILE=65535 для x-ui.service, если не задано другое значение.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Создам swap 2 GiB при RAM до 2 GiB, если его ещё нет и подходят диск с файловой системой.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Выполню apt update, apt upgrade -y и apt autoclean.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Ограничу journald до 200 MiB, если лимит ещё не задан, и сохраню резервные копии.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Не буду менять SSH, firewall, маршруты, DNS и конфигурацию VPN/панели.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '\n%sВажно: apt upgrade нельзя откатить этим скриптом.%s\n' "$COLOR_YELLOW" "$COLOR_RESET"
 }
 
 confirm_default_yes() {
     local prompt="$1" answer=""
-    read -r -p "$prompt [Y/n] " answer </dev/tty || return 1
+    read -r -p "${COLOR_YELLOW}${prompt} [Y/n] ${COLOR_RESET}" answer </dev/tty || return 1
     answer="${answer,,}"
     case "$answer" in
         ""|y|yes) return 0 ;;
@@ -877,7 +906,7 @@ build_swap_candidate() {
             return 0
         fi
     fi
-    if ! dd if=/dev/zero of="$temporary" bs=1M count="$((SWAP_SIZE_KB / 1024))" status=none; then
+    if ! dd if=/dev/zero of="$temporary" bs=1M count="$((SWAP_SIZE_KB / 1024))" status=progress; then
         return 1
     fi
     chmod 600 "$temporary"
@@ -905,7 +934,7 @@ apply_swap() {
         # fallocate can produce unsupported extents on some filesystems; retry with a fully written file.
         rm -f -- "$SWAP_FILE"
         temporary="$(mktemp /swapfile.lucx-node-optimizer.XXXXXX)" || return 1
-        if ! dd if=/dev/zero of="$temporary" bs=1M count="$((SWAP_SIZE_KB / 1024))" status=none; then
+        if ! dd if=/dev/zero of="$temporary" bs=1M count="$((SWAP_SIZE_KB / 1024))" status=progress; then
             rm -f -- "$temporary"
             return 1
         fi
@@ -1094,28 +1123,24 @@ write_inventory_files() {
 }
 
 run_apt_updates() {
-    local log
-    log="${BACKUP_DIR}/apt-update.log"
-    printf 'Обновляю список пакетов...\n'
-    if ! DEBIAN_FRONTEND=noninteractive apt update >"$log" 2>&1; then
-        printf 'Не удалось обновить список пакетов. Подробности: %s\n' "$log" >&2
+    printf '\n==> apt update\n'
+    if ! DEBIAN_FRONTEND=noninteractive apt update; then
+        printf 'apt update завершился с ошибкой. Остальные изменения пропущены.\n' >&2
         return 1
     fi
-    log="${BACKUP_DIR}/apt-upgrade.log"
-    printf 'Устанавливаю обновления...\n'
+    printf '\n==> apt upgrade -y\n'
     if ! DEBIAN_FRONTEND=noninteractive apt upgrade -y \
         -o Dpkg::Options::=--force-confdef \
-        -o Dpkg::Options::=--force-confold >"$log" 2>&1; then
-        printf 'Не удалось установить обновления. Подробности: %s\n' "$log" >&2
+        -o Dpkg::Options::=--force-confold; then
+        printf 'apt upgrade завершился с ошибкой. Остальные изменения пропущены.\n' >&2
         return 1
     fi
-    log="${BACKUP_DIR}/apt-autoclean.log"
-    printf 'Очищаю локальный кэш пакетов...\n'
-    if ! DEBIAN_FRONTEND=noninteractive apt autoclean >"$log" 2>&1; then
-        printf 'Не удалось очистить кэш пакетов. Подробности: %s\n' "$log" >&2
+    printf '\n==> apt autoclean\n'
+    if ! DEBIAN_FRONTEND=noninteractive apt autoclean; then
+        printf 'apt autoclean завершился с ошибкой. Остальные изменения пропущены.\n' >&2
         return 1
     fi
-    printf 'Пакеты обновлены.\n'
+    printf '\nПакеты обновлены.\n'
     return 0
 }
 
@@ -1190,9 +1215,10 @@ main() {
     precheck_xui_limit
     precheck_conntrack
 
+    configure_colors
     print_snapshot
     print_plan
-    if ! confirm_default_yes 'Заебашить сервер по красоте?'; then
+    if ! confirm_default_yes 'Применить настройки?'; then
         printf 'Отменено; изменения не внесены.\n'
         return 0
     fi
@@ -1201,8 +1227,10 @@ main() {
         printf 'Не удалось создать защищённую папку резервных копий.\n' >&2
         return 1
     fi
+    printf '\nСохраняю резервные копии и снимок настроек...\n'
     write_inventory_files
     if [[ "$SWAP_ACTION" == "apply" ]]; then
+        printf '\nСоздаю файл подкачки 2 GiB...\n'
         if ! apply_swap; then
             SWAP_ACTION="skip"
             SWAP_REASON="создание или проверка завершились ошибкой; APT и остальные изменения отменены"
@@ -1218,6 +1246,7 @@ main() {
         return 1
     fi
 
+    printf '\nПроверяю и применяю системные настройки...\n'
     # Re-check after APT because a package may have added a system policy.
     precheck_sysctl
     precheck_network
