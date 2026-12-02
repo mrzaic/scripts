@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# LucX Node Optimizer 0.1.1
+# LucX Node Optimizer 0.1.2
 # Conservative Debian/Ubuntu host preparation for LucX-UI/Xray workloads.
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-VERSION="0.1.1"
+VERSION="0.1.2"
 SYSCTL_DROPIN="/etc/sysctl.d/90-lucx-node-optimizer.conf"
 NETWORK_DROPIN="/etc/sysctl.d/91-lucx-node-optimizer-network.conf"
 JOURNAL_DROPIN="/etc/systemd/journald.conf.d/90-lucx-node-optimizer.conf"
@@ -26,15 +26,11 @@ CUSTOM_ACTIVE_SERVICES=""
 VPN_INTERFACES=""
 XUI_ACTIVE=0
 XRAY_ACTIVE=0
-PROFILE=""
-PROFILE_NOTE=""
 CURRENT_CC=""
 CURRENT_QDISC=""
-AVAILABLE_CC=""
-FQ_SUPPORTED=0
-IS_CONTAINER=0
 SYSCTL_ACTION=""
 SYSCTL_REASON=""
+SYSCTL_LINES=()
 JOURNAL_ACTION=""
 JOURNAL_REASON=""
 NETWORK_ACTION=""
@@ -78,21 +74,6 @@ count_queue_dirs() {
     printf '%s' "$count"
 }
 
-classify_profile() {
-    local xui="$1" xray="$2" vpn_link="$3" custom_units="$4"
-    if [[ "$xui" == "1" || "$xray" == "1" || "$vpn_link" == "1" ]]; then
-        if [[ "$custom_units" -gt 0 ]]; then
-            printf 'active-with-unknown-services'
-        else
-            printf 'active-vpn'
-        fi
-    elif [[ "$custom_units" -gt 0 ]]; then
-        printf 'uncertain'
-    else
-        printf 'clean'
-    fi
-}
-
 sysctl_file_has_target() {
     local target="$1" file="$2" line key
     [[ -r "$file" ]] || return 1
@@ -134,15 +115,37 @@ sysctl_config_has_target() {
     return 1
 }
 
+managed_marker_matches() {
+    local file="$1"
+    [[ -f "$file" && ! -L "$file" ]] || return 1
+    grep -Eq '^# Managed by LucX Node Optimizer [0-9]+\.[0-9]+\.[0-9]+\. Do not edit by hand\.$' "$file"
+}
+
 is_managed_sysctl_file() {
     local file="$1" active_count line key value current seen=""
     [[ -f "$file" && ! -L "$file" ]] || return 1
-    grep -qxF "$MANAGED_MARKER" "$file" || return 1
+    managed_marker_matches "$file" || return 1
     if [[ "$file" == "$SYSCTL_DROPIN" ]]; then
-        active_count="$(awk '!/^[[:space:]]*#/ && /[^[:space:]]/ { count++ } END { print count+0 }' "$file")"
-        [[ "$active_count" == "2" ]] || return 1
-        grep -qxF 'net.core.default_qdisc = fq' "$file" &&
-            grep -qxF 'net.ipv4.tcp_congestion_control = bbr'
+        active_count=0
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            line="${line%%#*}"
+            [[ "$line" == *"="* ]] || continue
+            key="${line%%=*}"
+            key="${key//[[:space:]]/}"
+            key="${key#-}"
+            value="${line#*=}"
+            value="${value//[[:space:]]/}"
+            case "$key:$value" in
+                net.core.default_qdisc:fq|net.ipv4.tcp_congestion_control:bbr) ;;
+                *) return 1 ;;
+            esac
+            case " $seen " in
+                *" $key "*) return 1 ;;
+            esac
+            seen+="${key} "
+            active_count=$((active_count + 1))
+        done < "$file"
+        [[ "$active_count" -gt 0 ]]
         return $?
     fi
     [[ "$file" == "$NETWORK_DROPIN" ]] || return 1
@@ -155,7 +158,7 @@ is_managed_sysctl_file() {
         value="${line#*=}"
         value="${value//[[:space:]]/}"
         case "$key" in
-            net.core.rmem_max|net.core.wmem_max|net.core.netdev_max_backlog|net.ipv4.tcp_rmem|net.ipv4.tcp_wmem) ;;
+            net.core.rmem_max|net.core.wmem_max|net.core.netdev_max_backlog|net.core.somaxconn|net.ipv4.tcp_rmem|net.ipv4.tcp_wmem|net.ipv4.tcp_max_syn_backlog|net.ipv4.tcp_fastopen|net.ipv4.tcp_keepalive_time|net.ipv4.tcp_keepalive_intvl|net.ipv4.tcp_keepalive_probes|net.ipv4.tcp_fin_timeout|net.ipv4.ip_local_port_range|fs.file-max) ;;
             *) return 1 ;;
         esac
         case " $seen " in
@@ -190,29 +193,18 @@ journal_value_from_stream() {
 is_managed_journal_file() {
     local file="$1" active_count
     [[ -f "$file" && ! -L "$file" ]] || return 1
-    grep -qxF "$MANAGED_MARKER" "$file" || return 1
+    managed_marker_matches "$file" || return 1
     active_count="$(awk '!/^[[:space:]]*#/ && /[^[:space:]]/ { count++ } END { print count+0 }' "$file")"
     [[ "$active_count" == "2" ]] || return 1
     grep -qxF '[Journal]' "$file" && grep -qxF 'SystemMaxUse=200M' "$file"
 }
 
 decide_bbr_action() {
-    local current_cc="$1" current_qdisc="$2" bbr_available="$3"
-    local fq_supported="$4" conflict="$5" container="$6" uncertain="$7"
-    if [[ "$container" == "1" ]]; then
-        printf 'skip: контейнерная среда; sysctl может затронуть общий kernel'
-    elif [[ "$uncertain" == "1" ]]; then
-        printf 'skip: обнаружены неидентифицированные активные службы'
-    elif [[ "$conflict" == "1" ]]; then
-        printf 'skip: параметры уже заданы сторонней sysctl-политикой'
-    elif [[ "$current_cc" == "bbr" && "$current_qdisc" == "fq" ]]; then
+    local current_cc="$1" current_qdisc="$2" policy_conflict="${3:-}"
+    if [[ "$current_cc" == "bbr" && "$current_qdisc" == "fq" ]]; then
         printf 'already'
-    elif [[ "$bbr_available" != "1" ]]; then
-        printf 'skip: текущий kernel не объявляет BBR доступным'
-    elif [[ "$fq_supported" != "1" ]]; then
-        printf 'skip: поддержку qdisc fq не удалось подтвердить'
-    elif [[ "$current_cc" != "cubic" || ( "$current_qdisc" != "fq_codel" && "$current_qdisc" != "pfifo_fast" ) ]]; then
-        printf 'skip: текущие алгоритмы отличаются от стандартного профиля; возможна внешняя настройка'
+    elif [[ -n "$policy_conflict" ]]; then
+        printf 'skip: %s' "$policy_conflict"
     else
         printf 'apply'
     fi
@@ -260,36 +252,49 @@ network_backlog_target() {
     printf '%s' "$((parallelism * 1024))"
 }
 
-network_profile_is_confident() {
-    [[ "$1" == "clean" || "$1" == "active-vpn" ]]
+network_listen_queue_target() {
+    local memory_kb="$1" cpu_cores="$2" target cpu_cap
+    [[ "$memory_kb" =~ ^[0-9]+$ && "$cpu_cores" =~ ^[0-9]+$ ]] || { printf '0'; return; }
+    [[ "$memory_kb" -gt 0 && "$cpu_cores" -gt 0 ]] || { printf '0'; return; }
+    if [[ "$memory_kb" -le "$SWAP_SIZE_KB" ]]; then
+        target=4096
+    elif [[ "$memory_kb" -le 8388608 ]]; then
+        target=8192
+    else
+        target=16384
+    fi
+    cpu_cap="$((cpu_cores * 4096))"
+    [[ "$target" -gt "$cpu_cap" ]] && target="$cpu_cap"
+    [[ "$target" -lt 2048 ]] && target=2048
+    printf '%s' "$target"
+}
+
+add_default_sysctl_candidate() {
+    local key="$1" current="$2" desired="$3" known_defaults="$4"
+    [[ -n "$current" && "$current" != "$desired" ]] || return 1
+    case " $known_defaults " in
+        *" $current "*) ;;
+        *) return 1 ;;
+    esac
+    sysctl_config_has_target "$key" && return 1
+    add_network_candidate "$key" "$current" "$desired"
 }
 
 decide_xui_limit_action() {
     local active="$1" soft_limit="$2" explicit_limit="$3" target_conflict="$4"
-    if [[ "$active" != "1" ]]; then
-        printf 'skip: активная x-ui.service не обнаружена'
-    elif [[ "$target_conflict" == "1" ]]; then
+    if [[ "$target_conflict" == "1" ]]; then
         printf 'skip: целевой systemd drop-in занят или изменён вручную'
     elif [[ "$soft_limit" =~ ^[0-9]+$ ]] && [[ "$soft_limit" -ge 65535 ]]; then
         printf 'already'
     elif [[ "$explicit_limit" == "1" ]]; then
         printf 'skip: LimitNOFILE уже явно задан в конфигурации службы'
-    elif [[ "$soft_limit" != "1024" ]]; then
-        printf 'skip: текущий лимит %s отличается от стандартного systemd; возможна внешняя настройка' "$soft_limit"
-    else
+    elif [[ "$soft_limit" == "1024" || ( "$active" != "1" && -z "$soft_limit" ) ]]; then
         printf 'apply'
+    elif [[ -z "$soft_limit" ]]; then
+        printf 'skip: текущий лимит службы не удалось прочитать'
+    else
+        printf 'skip: текущий лимит %s отличается от стандартного systemd; возможна внешняя настройка' "$soft_limit"
     fi
-}
-
-detect_container() {
-    local result=""
-    if ! command -v systemd-detect-virt >/dev/null 2>&1; then
-        IS_CONTAINER=1
-        return
-    fi
-    result="$(systemd-detect-virt --container 2>/dev/null || true)"
-    [[ -n "$result" && "$result" != "none" ]] && IS_CONTAINER=1
-    return 0
 }
 
 detect_services() {
@@ -332,71 +337,35 @@ detect_services() {
     done <<< "$ACTIVE_SERVICES"
 }
 
-detect_profile() {
-    local vpn_link=0 custom_count
-    [[ -n "$VPN_INTERFACES" ]] && vpn_link=1
-    custom_count="$(printf '%s\n' "$CUSTOM_ACTIVE_SERVICES" | awk 'NF { n++ } END { print n+0 }')"
-    PROFILE="$(classify_profile "$XUI_ACTIVE" "$XRAY_ACTIVE" "$vpn_link" "$custom_count")"
-    case "$PROFILE" in
-        active-vpn)
-            PROFILE_NOTE="обнаружена активная панель x-ui, процесс Xray или интерфейс WireGuard/AmneziaWG"
-            ;;
-        active-with-unknown-services)
-            PROFILE_NOTE="VPN/панель обнаружены, также работают пользовательские службы с неясным назначением"
-            ;;
-        uncertain)
-            PROFILE_NOTE="известные маркеры LucX/Xray/VPN не найдены, но обнаружены пользовательские службы"
-            ;;
-        clean)
-            PROFILE_NOTE="маркеры LucX/Xray/VPN и пользовательские службы не обнаружены"
-            ;;
-    esac
-}
-
-fq_is_supported() {
-    local config="/boot/config-${KERNEL}"
-    if [[ -r "$config" ]] && grep -Eq '^CONFIG_NET_SCH_FQ=(y|m)$' "$config"; then
-        return 0
-    fi
-    if [[ -r /proc/config.gz ]] && command -v zgrep >/dev/null 2>&1 && zgrep -Eq '^CONFIG_NET_SCH_FQ=(y|m)$' /proc/config.gz; then
-        return 0
-    fi
-    if command -v modinfo >/dev/null 2>&1 && modinfo -k "$KERNEL" sch_fq >/dev/null 2>&1; then
-        return 0
-    fi
-    return 1
-}
-
 precheck_sysctl() {
-    local conflict=0 uncertain=0 decision bbr_available=0
+    local decision policy_conflict=""
     CURRENT_CC="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)"
     CURRENT_QDISC="$(sysctl -n net.core.default_qdisc 2>/dev/null || true)"
-    AVAILABLE_CC="$(sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null || true)"
-    if [[ " $AVAILABLE_CC " == *" bbr "* ]]; then
-        bbr_available=1
+    if [[ -L "$SYSCTL_DROPIN" || ( -e "$SYSCTL_DROPIN" && ! -f "$SYSCTL_DROPIN" ) ]]; then
+        policy_conflict="путь настройки BBR/fq занят ссылкой или объектом другого типа"
+    elif [[ -e "$SYSCTL_DROPIN" ]] && ! is_managed_sysctl_file "$SYSCTL_DROPIN"; then
+        policy_conflict="файл настройки BBR/fq уже существует и не принадлежит оптимизатору"
+    elif sysctl_config_has_target net.ipv4.tcp_congestion_control ||
+         sysctl_config_has_target net.core.default_qdisc; then
+        policy_conflict="в sysctl уже есть отдельная политика для BBR/fq; она оставлена без изменений"
     fi
-    FQ_SUPPORTED=0
-    fq_is_supported && FQ_SUPPORTED=1
-    [[ "$PROFILE" == "uncertain" || "$PROFILE" == "active-with-unknown-services" ]] && uncertain=1
-    if sysctl_config_has_target net.ipv4.tcp_congestion_control || sysctl_config_has_target net.core.default_qdisc; then
-        conflict=1
-    fi
-    if [[ -e "$SYSCTL_DROPIN" || -L "$SYSCTL_DROPIN" ]] && ! is_managed_sysctl_file "$SYSCTL_DROPIN"; then
-        conflict=1
-    fi
-    decision="$(decide_bbr_action "$CURRENT_CC" "$CURRENT_QDISC" "$bbr_available" "$FQ_SUPPORTED" "$conflict" "$IS_CONTAINER" "$uncertain")"
+    decision="$(decide_bbr_action "$CURRENT_CC" "$CURRENT_QDISC" "$policy_conflict")"
     case "$decision" in
         apply)
             SYSCTL_ACTION="apply"
-            SYSCTL_REASON="BBR и fq поддерживаются; найден только стандартный профиль cubic/fq_codel или pfifo_fast"
+            SYSCTL_REASON="BBR + fq будут включены; перед настройкой скрипт попробует загрузить модули ядра"
             ;;
         already)
             SYSCTL_ACTION="already"
             SYSCTL_REASON="уже активны BBR и fq"
             ;;
-        *)
+        skip:*)
             SYSCTL_ACTION="skip"
             SYSCTL_REASON="${decision#skip: }"
+            ;;
+        *)
+            SYSCTL_ACTION="apply"
+            SYSCTL_REASON="BBR + fq будут включены; перед настройкой скрипт попробует загрузить модули ядра"
             ;;
     esac
 }
@@ -422,7 +391,7 @@ total_rx_queues() {
 }
 
 precheck_network() {
-    local buffer_target current desired minimum default maximum rx_target
+    local buffer_target current desired minimum default maximum rx_target queue_target key
     local skip_reasons="" backlog_current
     NETWORK_LINES=()
     NETWORK_KEYS=()
@@ -434,11 +403,6 @@ precheck_network() {
     if [[ -e "$NETWORK_DROPIN" || -L "$NETWORK_DROPIN" ]] && ! is_managed_sysctl_file "$NETWORK_DROPIN"; then
         NETWORK_ACTION="skip"
         NETWORK_REASON="целевой network drop-in существует, но не распознан как неизменённый файл оптимизатора"
-        return
-    fi
-    if ! network_profile_is_confident "$PROFILE"; then
-        NETWORK_ACTION="skip"
-        NETWORK_REASON="назначение сервера не определено уверенно или найдены неизвестные активные службы"
         return
     fi
     if [[ "$MEM_TOTAL_KB" -le 0 ]]; then
@@ -457,7 +421,7 @@ precheck_network() {
             continue
         elif sysctl_config_has_target "$key"; then
             skip_reasons+="${key}: уже задан сторонней sysctl-политикой; "
-        elif [[ "$current" != "212992" ]]; then
+        elif [[ "$current" != "212992" && "$current" != "4194304" ]]; then
             skip_reasons+="${key}: runtime-значение не похоже на стандартное; "
         else
             add_network_candidate "$key" "$current" "$buffer_target"
@@ -474,8 +438,6 @@ precheck_network() {
             continue
         elif sysctl_config_has_target "$key"; then
             skip_reasons+="${key}: уже задан сторонней sysctl-политикой; "
-        elif [[ "$maximum" -gt 6291456 ]]; then
-            skip_reasons+="${key}: runtime-лимит выше стандартного диапазона; "
         else
             desired="${minimum} ${default} ${buffer_target}"
             add_network_candidate "$key" "$current" "$desired"
@@ -498,9 +460,36 @@ precheck_network() {
         skip_reasons+="net.core.netdev_max_backlog: значение недоступно; "
     fi
 
+    queue_target="$(network_listen_queue_target "$MEM_TOTAL_KB" "$CPU_CORES")"
+    if [[ "$queue_target" != "0" ]]; then
+        current="$(sysctl -n net.core.somaxconn 2>/dev/null || true)"
+        add_default_sysctl_candidate net.core.somaxconn "$current" "$queue_target" '128 1024 4096' || true
+        current="$(sysctl -n net.ipv4.tcp_max_syn_backlog 2>/dev/null || true)"
+        add_default_sysctl_candidate net.ipv4.tcp_max_syn_backlog "$current" "$queue_target" '128 1024 4096' || true
+    fi
+
+    current="$(sysctl -n net.ipv4.tcp_fastopen 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.tcp_fastopen "$current" 3 '1' || true
+    current="$(sysctl -n net.ipv4.tcp_keepalive_time 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.tcp_keepalive_time "$current" 45 '7200' || true
+    current="$(sysctl -n net.ipv4.tcp_keepalive_intvl 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.tcp_keepalive_intvl "$current" 15 '75' || true
+    current="$(sysctl -n net.ipv4.tcp_keepalive_probes 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.tcp_keepalive_probes "$current" 3 '9' || true
+    current="$(sysctl -n net.ipv4.tcp_fin_timeout 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.tcp_fin_timeout "$current" 15 '60' || true
+
+    current="$(sysctl -n net.ipv4.ip_local_port_range 2>/dev/null || true)"
+    add_default_sysctl_candidate net.ipv4.ip_local_port_range "$current" '1024 65535' '32768 60999' || true
+
+    current="$(sysctl -n fs.file-max 2>/dev/null || true)"
+    if [[ "$current" =~ ^[0-9]+$ && "$current" -lt 2097152 ]] && ! sysctl_config_has_target fs.file-max; then
+        add_network_candidate fs.file-max "$current" 2097152
+    fi
+
     if [[ "${#NETWORK_LINES[@]}" -gt 0 ]]; then
         NETWORK_ACTION="apply"
-        NETWORK_REASON="лимиты буферов рассчитаны по RAM (${buffer_target} байт); backlog рассчитан по CPU и RX-очередям"
+        NETWORK_REASON="адаптивные сетевые буферы и очереди; TCP keepalive, Fast Open и файловый лимит"
         [[ -n "$skip_reasons" ]] && NETWORK_REASON+="; отдельные параметры пропущены: ${skip_reasons%; }"
     elif [[ -n "$skip_reasons" ]]; then
         NETWORK_ACTION="skip"
@@ -612,50 +601,53 @@ manager_has_explicit_nofile() {
 is_managed_xui_limit_file() {
     local file="$1" active_count
     [[ -f "$file" && ! -L "$file" ]] || return 1
-    grep -qxF "$MANAGED_MARKER" "$file" || return 1
+    managed_marker_matches "$file" || return 1
     active_count="$(awk '!/^[[:space:]]*#/ && /[^[:space:]]/ { count++ } END { print count+0 }' "$file")"
     [[ "$active_count" == "2" ]] || return 1
     grep -qxF '[Service]' "$file" && grep -qxF 'LimitNOFILE=65535' "$file"
 }
 
 precheck_xui_limit() {
-    local unit_config manager_config explicit=0 target_conflict=0 decision manager_inspected=0
+    local unit_config manager_config explicit=0 unit_explicit=0 manager_explicit=0 target_conflict=0 decision manager_inspected=0
     XUI_LIMIT_SOFT=""
-    if [[ "$XUI_ACTIVE" != "1" ]]; then
-        XUI_LIMIT_ACTION="skip"
-        XUI_LIMIT_REASON="активная x-ui.service не обнаружена; неизвестные службы не перенастраиваются"
-        return
-    fi
     XUI_LIMIT_SOFT="$(systemctl show -p LimitNOFILESoft --value x-ui.service 2>/dev/null || true)"
-    if ! unit_config="$(systemctl cat x-ui.service 2>/dev/null)" || [[ -z "$unit_config" ]]; then
-        explicit=1
-    elif printf '%s\n' "$unit_config" | unit_has_explicit_nofile; then
-        explicit=1
+    unit_config="$(systemctl cat x-ui.service 2>/dev/null || true)"
+    if [[ "$XUI_ACTIVE" == "1" && -z "$unit_config" ]]; then
+        unit_explicit=1
+    elif [[ -n "$unit_config" ]] && printf '%s\n' "$unit_config" | unit_has_explicit_nofile; then
+        unit_explicit=1
     fi
     if command -v systemd-analyze >/dev/null 2>&1 &&
        manager_config="$(systemd-analyze cat-config systemd/system.conf 2>/dev/null)"; then
         manager_inspected=1
         if printf '%s\n' "$manager_config" | manager_has_explicit_nofile; then
-            explicit=1
+            manager_explicit=1
         fi
     fi
     if [[ "$manager_inspected" != "1" ]]; then
         # Without the manager's effective configuration, its inherited default
         # cannot safely be distinguished from an administrator policy.
-        explicit=1
+        manager_explicit=1
     fi
     if [[ -L "$XUI_LIMIT_DROPIN" || ( -e "$XUI_LIMIT_DROPIN" && ! -f "$XUI_LIMIT_DROPIN" ) ]]; then
         target_conflict=1
     elif [[ -e "$XUI_LIMIT_DROPIN" ]] && ! is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
         target_conflict=1
     elif is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
-        explicit=0
+        unit_explicit=0
+    fi
+    if [[ "$unit_explicit" == "1" || "$manager_explicit" == "1" ]]; then
+        explicit=1
     fi
     decision="$(decide_xui_limit_action "$XUI_ACTIVE" "$XUI_LIMIT_SOFT" "$explicit" "$target_conflict")"
     case "$decision" in
         apply)
             XUI_LIMIT_ACTION="apply"
-            XUI_LIMIT_REASON="повысить мягкий лимит открытых файлов службы до 65535 без её перезапуска; действует после следующего старта службы"
+            if [[ "$XUI_ACTIVE" == "1" ]]; then
+                XUI_LIMIT_REASON="повысить лимит x-ui.service до 65535 для следующего запуска службы"
+            else
+                XUI_LIMIT_REASON="подготовить лимит 65535 для x-ui.service на случай последующей установки панели"
+            fi
             ;;
         already)
             XUI_LIMIT_ACTION="already"
@@ -685,7 +677,7 @@ precheck_conntrack() {
 }
 
 inventory_nics() {
-    local iface rx tx speed driver
+    local iface rx tx driver
     local found=0
     for iface in /sys/class/net/*; do
         [[ -e "$iface" ]] || continue
@@ -694,14 +686,12 @@ inventory_nics() {
         found=1
         rx="$(count_queue_dirs "/sys/class/net/${iface}/queues" rx)"
         tx="$(count_queue_dirs "/sys/class/net/${iface}/queues" tx)"
-        speed="$(cat "/sys/class/net/${iface}/speed" 2>/dev/null || true)"
         driver="unknown/virtual"
         if [[ -e "/sys/class/net/${iface}/device/driver" ]]; then
             driver="$(basename "$(readlink -f "/sys/class/net/${iface}/device/driver" 2>/dev/null || true)")"
             [[ -n "$driver" ]] || driver="unknown"
         fi
-        [[ "$speed" =~ ^[0-9]+$ ]] || speed="unknown"
-        printf '  - %s: driver=%s, RX queues=%s, TX queues=%s, speed=%s Mbps\n' "$iface" "$driver" "$rx" "$tx" "$speed"
+        printf '  - %s: driver=%s, RX queues=%s, TX queues=%s\n' "$iface" "$driver" "$rx" "$tx"
     done
     if [[ "$found" == "0" ]]; then
         printf '  - интерфейсы кроме loopback не обнаружены\n'
@@ -743,9 +733,17 @@ inventory_sysctls() {
         net.core.rmem_max
         net.core.wmem_max
         net.core.netdev_max_backlog
+        net.core.somaxconn
         net.ipv4.tcp_mem
+        net.ipv4.tcp_fastopen
+        net.ipv4.tcp_max_syn_backlog
         net.ipv4.tcp_rmem
         net.ipv4.tcp_wmem
+        net.ipv4.tcp_keepalive_time
+        net.ipv4.tcp_keepalive_intvl
+        net.ipv4.tcp_keepalive_probes
+        net.ipv4.tcp_fin_timeout
+        net.ipv4.ip_local_port_range
         net.ipv4.udp_mem
         net.ipv4.udp_rmem_min
         net.ipv4.udp_wmem_min
@@ -765,60 +763,16 @@ inventory_sysctls() {
 print_snapshot() {
     printf '\nLucX Node Optimizer %s\n' "$VERSION"
     printf 'ОС: %s (ID=%s)\n' "$OS_PRETTY" "$OS_ID"
-    printf 'Ядро: %s\nCPU: %s; логических CPU: %s\nRAM: %s\n' "$KERNEL" "$CPU_MODEL" "$CPU_CORES" "$MEM_TOTAL"
-    printf 'Профиль: %s (%s)\n' "$PROFILE" "$PROFILE_NOTE"
-    printf 'Подкачка: %s\n' "$SWAP_REASON"
-    printf '\nСетевые интерфейсы и очереди:\n'
+    printf 'Ядро: %s; CPU: %s (%s потоков); RAM: %s\n' "$KERNEL" "$CPU_MODEL" "$CPU_CORES" "$MEM_TOTAL"
+    printf 'Сетевые адаптеры и очереди:\n'
     inventory_nics
-    printf '\nАктивные службы и обнаруженные процессы:\n'
-    inventory_services
-    printf '\nТекущие ключевые sysctl:\n'
-    inventory_sysctls
 }
 
 print_plan() {
-    printf '\nДля этого сервера планируется:\n'
-    if [[ "$SWAP_ACTION" == "apply" ]]; then
-        printf '  1. Создать и включить файл подкачки 2 GiB до APT — %s.\n' "$SWAP_REASON"
-    elif [[ "$SWAP_ACTION" == "already" ]]; then
-        printf '  1. Подкачка: оставить текущую — %s.\n' "$SWAP_REASON"
-    else
-        printf '  1. Подкачка: новый файл не создавать — %s.\n' "$SWAP_REASON"
-    fi
-    printf '  2. apt update, apt upgrade -y и apt autoclean — обновить установленные пакеты; сами пакеты этим скриптом откатить нельзя. APT может перезапустить службы.\n'
-    if [[ "$JOURNAL_ACTION" == "apply" ]]; then
-        printf '  3. journald: установить SystemMaxUse=200M через отдельный drop-in; %s.\n' "$JOURNAL_REASON"
-    elif [[ "$JOURNAL_ACTION" == "already" ]]; then
-        printf '  3. journald: оставить без изменений — %s.\n' "$JOURNAL_REASON"
-    else
-        printf '  3. journald: пропустить — %s.\n' "$JOURNAL_REASON"
-    fi
-    if [[ "$SYSCTL_ACTION" == "apply" ]]; then
-        printf '  4. TCP: включить BBR + fq — алгоритм очереди может эффективнее распределять TCP-трафик; %s.\n' "$SYSCTL_REASON"
-    elif [[ "$SYSCTL_ACTION" == "already" ]]; then
-        printf '  4. TCP: оставить BBR + fq — %s.\n' "$SYSCTL_REASON"
-    else
-        printf '  4. TCP: пропустить BBR + fq — %s.\n' "$SYSCTL_REASON"
-    fi
-    if [[ "$NETWORK_ACTION" == "apply" ]]; then
-        printf '  5. Сетевые лимиты: применить только рассчитанные и не конфликтующие значения; %s.\n' "$NETWORK_REASON"
-        printf '     %s\n' "${NETWORK_LINES[@]}"
-    elif [[ "$NETWORK_ACTION" == "already" ]]; then
-        printf '  5. Сетевые лимиты: оставить без изменений — %s.\n' "$NETWORK_REASON"
-    else
-        printf '  5. Сетевые лимиты: пропустить — %s.\n' "$NETWORK_REASON"
-    fi
-    if [[ "$XUI_LIMIT_ACTION" == "apply" ]]; then
-        printf '  6. x-ui.service: задать LimitNOFILE=65535 отдельным systemd drop-in; %s. Службу сейчас не перезапускать.\n' "$XUI_LIMIT_REASON"
-    elif [[ "$XUI_LIMIT_ACTION" == "already" ]]; then
-        printf '  6. x-ui.service: оставить без изменений — %s.\n' "$XUI_LIMIT_REASON"
-    else
-        printf '  6. Лимит файлов x-ui.service: пропустить — %s.\n' "$XUI_LIMIT_REASON"
-    fi
-    printf '  7. Conntrack: %s. Автоматически не повышать nf_conntrack_max.\n' "$CONNTRACK_NOTE"
-    printf '  8. NIC: учесть число очередей при расчёте backlog; аппаратные очереди не менять.\n'
-    printf '  9. SSH, firewall, маршрутизацию, DNS, inbound, пользователей, подписки/Gist и конфигурацию панели не менять.\n'
-    printf '\nПакетный upgrade не имеет отката в этом скрипте. Резервные копии будут созданы только для конфигурационных файлов, которые он изменит.\n'
+    printf '\nАвтонастройка сервера под TCP/UDP VPN: Xray/VLESS, AmneziaWG и похожие протоколы.\n'
+    printf 'Настрою BBR + fq, буферы, очереди, keepalive и лимиты; добавлю swap на малой RAM, если сервер подходит.\n'
+    printf 'Обновлю пакеты и ограничу журналы. SSH, firewall, маршруты, DNS и конфиг панели не меняю.\n'
+    printf 'Примечание: apt upgrade нельзя откатить этим скриптом.\n'
 }
 
 confirm_default_yes() {
@@ -860,12 +814,14 @@ restore_target() {
 }
 
 write_sysctl_dropin() {
-    local temporary
+    local temporary line
     install -d -m 755 "$(dirname "$SYSCTL_DROPIN")"
     temporary="$(mktemp "${SYSCTL_DROPIN}.tmp.XXXXXX")"
     {
         printf '%s\n' "$MANAGED_MARKER"
-        printf '%s\n' 'net.core.default_qdisc = fq' 'net.ipv4.tcp_congestion_control = bbr'
+        for line in "${SYSCTL_LINES[@]}"; do
+            printf '%s\n' "$line"
+        done
     } > "$temporary"
     chmod 644 "$temporary"
     chown root:root "$temporary"
@@ -1007,27 +963,43 @@ verify_journal() {
 }
 
 apply_sysctl() {
-    local old_cc="$CURRENT_CC" old_qdisc="$CURRENT_QDISC" backup=""
-    backup="$(backup_target "$SYSCTL_DROPIN")"
-    if ! write_sysctl_dropin; then
-        printf 'Не удалось записать sysctl drop-in.\n' >&2
-        restore_target "$SYSCTL_DROPIN" "$backup"
+    local old_cc="$CURRENT_CC" old_qdisc="$CURRENT_QDISC" backup="" current_cc current_qdisc
+    SYSCTL_LINES=(
+        "-net.core.default_qdisc = fq"
+        "-net.ipv4.tcp_congestion_control = bbr"
+    )
+    if command -v modprobe >/dev/null 2>&1; then
+        modprobe tcp_bbr >/dev/null 2>&1 || true
+        modprobe sch_fq >/dev/null 2>&1 || true
+    fi
+
+    # Always try both. If this kernel rejects either setting, continue with
+    # the independent network, journal, and package tuning.
+    sysctl -w net.core.default_qdisc=fq >/dev/null 2>&1 || true
+    sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null 2>&1 || true
+    current_qdisc="$(sysctl -n net.core.default_qdisc 2>/dev/null | tr -d '[:space:]' || true)"
+    current_cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null | tr -d '[:space:]' || true)"
+    if ! backup="$(backup_target "$SYSCTL_DROPIN")"; then
+        [[ -n "$old_qdisc" ]] && sysctl -w "net.core.default_qdisc=${old_qdisc}" >/dev/null 2>&1 || true
+        [[ -n "$old_cc" ]] && sysctl -w "net.ipv4.tcp_congestion_control=${old_cc}" >/dev/null 2>&1 || true
         return 1
     fi
-    if ! sysctl -w net.core.default_qdisc=fq >/dev/null || ! sysctl -w net.ipv4.tcp_congestion_control=bbr >/dev/null; then
-        printf 'Не удалось применить BBR/fq; восстанавливаю прежние значения и файл.\n' >&2
+    if ! write_sysctl_dropin || ! is_managed_sysctl_file "$SYSCTL_DROPIN"; then
+        printf 'Не удалось сохранить и проверить поддержанные настройки BBR/fq.\n' >&2
         [[ -n "$old_qdisc" ]] && sysctl -w "net.core.default_qdisc=${old_qdisc}" >/dev/null 2>&1 || true
         [[ -n "$old_cc" ]] && sysctl -w "net.ipv4.tcp_congestion_control=${old_cc}" >/dev/null 2>&1 || true
         restore_target "$SYSCTL_DROPIN" "$backup"
         return 1
     fi
-    if [[ "$(sysctl -n net.core.default_qdisc 2>/dev/null || true)" != "fq" ||
-          "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)" != "bbr" ]]; then
-        printf 'Проверка BBR/fq не прошла; восстанавливаю прежние значения и файл.\n' >&2
-        [[ -n "$old_qdisc" ]] && sysctl -w "net.core.default_qdisc=${old_qdisc}" >/dev/null 2>&1 || true
-        [[ -n "$old_cc" ]] && sysctl -w "net.ipv4.tcp_congestion_control=${old_cc}" >/dev/null 2>&1 || true
-        restore_target "$SYSCTL_DROPIN" "$backup"
-        return 1
+    if [[ "$current_qdisc" == "fq" && "$current_cc" == "bbr" ]]; then
+        SYSCTL_ACTION="apply"
+        SYSCTL_REASON="BBR и fq применены и сохранены"
+    elif [[ "$current_qdisc" == "fq" || "$current_cc" == "bbr" ]]; then
+        SYSCTL_ACTION="partial"
+        SYSCTL_REASON="ядро приняло часть настроек; обе сохранены для загрузки и следующей попытки"
+    else
+        SYSCTL_ACTION="skip"
+        SYSCTL_REASON="ядро пока не приняло BBR/fq; обе настройки сохранены для повторной попытки после перезагрузки"
     fi
     return 0
 }
@@ -1083,7 +1055,7 @@ apply_network() {
 }
 
 apply_xui_limit() {
-    local backup="" actual_limit
+    local backup="" actual_limit load_state
     backup="$(backup_target "$XUI_LIMIT_DROPIN")"
     if ! write_xui_limit_dropin || ! systemctl daemon-reload; then
         printf 'Не удалось загрузить x-ui.service drop-in.\n' >&2
@@ -1091,8 +1063,16 @@ apply_xui_limit() {
         systemctl daemon-reload >/dev/null 2>&1 || true
         return 1
     fi
+    load_state="$(systemctl show -p LoadState --value x-ui.service 2>/dev/null || true)"
     actual_limit="$(systemctl show -p LimitNOFILESoft --value x-ui.service 2>/dev/null || true)"
-    if [[ "$actual_limit" != "65535" ]]; then
+    if [[ "$load_state" == "not-found" ]]; then
+        if is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
+            return 0
+        fi
+    elif [[ "$actual_limit" == "65535" ]]; then
+        return 0
+    fi
+    if [[ "$load_state" == "not-found" || "$actual_limit" != "65535" ]]; then
         printf 'Проверка LimitNOFILE=65535 не прошла; восстанавливаю прежний drop-in.\n' >&2
         restore_target "$XUI_LIMIT_DROPIN" "$backup"
         systemctl daemon-reload >/dev/null 2>&1 || true
@@ -1114,20 +1094,28 @@ write_inventory_files() {
 }
 
 run_apt_updates() {
-    if ! DEBIAN_FRONTEND=noninteractive apt update; then
-        printf 'apt update завершился с ошибкой. Остальные изменения пропущены.\n' >&2
+    local log
+    log="${BACKUP_DIR}/apt-update.log"
+    printf 'Обновляю список пакетов...\n'
+    if ! DEBIAN_FRONTEND=noninteractive apt update >"$log" 2>&1; then
+        printf 'Не удалось обновить список пакетов. Подробности: %s\n' "$log" >&2
         return 1
     fi
+    log="${BACKUP_DIR}/apt-upgrade.log"
+    printf 'Устанавливаю обновления...\n'
     if ! DEBIAN_FRONTEND=noninteractive apt upgrade -y \
         -o Dpkg::Options::=--force-confdef \
-        -o Dpkg::Options::=--force-confold; then
-        printf 'apt upgrade завершился с ошибкой. Остальные изменения пропущены.\n' >&2
+        -o Dpkg::Options::=--force-confold >"$log" 2>&1; then
+        printf 'Не удалось установить обновления. Подробности: %s\n' "$log" >&2
         return 1
     fi
-    if ! DEBIAN_FRONTEND=noninteractive apt autoclean; then
-        printf 'apt autoclean завершился с ошибкой. Остальные изменения пропущены.\n' >&2
+    log="${BACKUP_DIR}/apt-autoclean.log"
+    printf 'Очищаю локальный кэш пакетов...\n'
+    if ! DEBIAN_FRONTEND=noninteractive apt autoclean >"$log" 2>&1; then
+        printf 'Не удалось очистить кэш пакетов. Подробности: %s\n' "$log" >&2
         return 1
     fi
+    printf 'Пакеты обновлены.\n'
     return 0
 }
 
@@ -1140,7 +1128,7 @@ write_final_summary() {
     [[ "$SWAP_ACTION" == "skip" ]] && printf 'Swap: новый файл не создан — %s.\n' "$SWAP_REASON"
     [[ "$SYSCTL_ACTION" == "apply" ]] && printf 'BBR/fq: применены и проверены.\n'
     [[ "$SYSCTL_ACTION" == "already" ]] && printf 'BBR/fq: уже были активны.\n'
-    [[ "$SYSCTL_ACTION" == "skip" ]] && printf 'BBR/fq: пропущены — %s.\n' "$SYSCTL_REASON"
+    [[ "$SYSCTL_ACTION" == "partial" || "$SYSCTL_ACTION" == "skip" ]] && printf 'BBR/fq: %s.\n' "$SYSCTL_REASON"
     [[ "$NETWORK_ACTION" == "apply" ]] && printf 'Сетевые лимиты: применены и проверены.\n'
     [[ "$NETWORK_ACTION" == "already" ]] && printf 'Сетевые лимиты: текущие значения уже не ниже расчётных ориентиров.\n'
     [[ "$NETWORK_ACTION" == "skip" ]] && printf 'Сетевые лимиты: пропущены — %s.\n' "$NETWORK_REASON"
@@ -1150,6 +1138,7 @@ write_final_summary() {
     [[ "$XUI_LIMIT_ACTION" == "apply" ]] && printf 'x-ui.service LimitNOFILE=65535 настроен для следующего старта службы.\n'
     [[ "$XUI_LIMIT_ACTION" == "already" ]] && printf 'x-ui.service: текущий LimitNOFILE уже достаточен.\n'
     [[ "$XUI_LIMIT_ACTION" == "skip" ]] && printf 'x-ui.service LimitNOFILE: пропущен — %s.\n' "$XUI_LIMIT_REASON"
+    [[ "$CONNTRACK_NOTE" == *"близко к пределу"* ]] && printf 'Внимание: таблица conntrack заполнена близко к пределу; её максимум скрипт не менял.\n'
     return 0
 }
 
@@ -1193,9 +1182,7 @@ main() {
     MEM_TOTAL_KB="$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo 2>/dev/null)"
     [[ "$MEM_TOTAL_KB" =~ ^[0-9]+$ ]] || MEM_TOTAL_KB=0
     MEM_TOTAL="$(awk -v memory_kb="$MEM_TOTAL_KB" 'BEGIN { if (memory_kb > 0) printf "%.1f GiB", memory_kb/1024/1024; else print "unknown" }')"
-    detect_container
     detect_services
-    detect_profile
     precheck_sysctl
     precheck_network
     precheck_journal
@@ -1205,7 +1192,7 @@ main() {
 
     print_snapshot
     print_plan
-    if ! confirm_default_yes 'Применить перечисленные действия?'; then
+    if ! confirm_default_yes 'Заебашить сервер по красоте?'; then
         printf 'Отменено; изменения не внесены.\n'
         return 0
     fi
