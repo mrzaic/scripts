@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# LucX Node Optimizer 0.1.2
+# LucX Node Optimizer 0.1.3
 # Conservative Debian/Ubuntu host preparation for LucX-UI/Xray workloads.
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-VERSION="0.1.2"
+VERSION="0.1.3"
 SYSCTL_DROPIN="/etc/sysctl.d/90-lucx-node-optimizer.conf"
 NETWORK_DROPIN="/etc/sysctl.d/91-lucx-node-optimizer-network.conf"
 JOURNAL_DROPIN="/etc/systemd/journald.conf.d/90-lucx-node-optimizer.conf"
-XUI_LIMIT_DROPIN="/etc/systemd/system/x-ui.service.d/90-lucx-node-optimizer-limits.conf"
+SYSTEMD_LIMIT_DROPIN="/etc/systemd/system.conf.d/90-lucx-node-optimizer-limits.conf"
 SWAP_FILE="/swapfile"
 SWAP_SIZE_KB=2097152
 BACKUP_ROOT="/var/backups/lucx-node-optimizer"
@@ -47,9 +47,8 @@ SWAP_ACTION=""
 SWAP_REASON=""
 SWAP_ROOT_FS=""
 SWAP_FREE_KB=0
-XUI_LIMIT_ACTION=""
-XUI_LIMIT_REASON=""
-XUI_LIMIT_SOFT=""
+GLOBAL_LIMIT_ACTION=""
+GLOBAL_LIMIT_REASON=""
 CONNTRACK_COUNT=""
 CONNTRACK_MAX=""
 CONNTRACK_NOTE=""
@@ -293,20 +292,24 @@ add_default_sysctl_candidate() {
     add_network_candidate "$key" "$current" "$desired"
 }
 
-decide_xui_limit_action() {
-    local active="$1" soft_limit="$2" explicit_limit="$3" target_conflict="$4"
-    if [[ "$target_conflict" == "1" ]]; then
-        printf 'skip: целевой systemd drop-in занят или изменён вручную'
-    elif [[ "$soft_limit" =~ ^[0-9]+$ ]] && [[ "$soft_limit" -ge 65535 ]]; then
+limit_soft_meets_target() {
+    local value="${1%%:*}"
+    [[ "$value" == "infinity" ]] && return 0
+    [[ "$value" =~ ^[0-9]+$ ]] && (( 10#$value >= 65535 ))
+}
+
+decide_global_limit_action() {
+    local current_value="$1" inspected="$2" target_conflict="$3"
+    if [[ "$inspected" != "1" ]]; then
+        printf 'skip: не удалось прочитать действующую конфигурацию systemd'
+    elif [[ -n "$current_value" ]] && limit_soft_meets_target "$current_value"; then
         printf 'already'
-    elif [[ "$explicit_limit" == "1" ]]; then
-        printf 'skip: LimitNOFILE уже явно задан в конфигурации службы'
-    elif [[ "$soft_limit" == "1024" || ( "$active" != "1" && -z "$soft_limit" ) ]]; then
-        printf 'apply'
-    elif [[ -z "$soft_limit" ]]; then
-        printf 'skip: текущий лимит службы не удалось прочитать'
+    elif [[ -n "$current_value" ]]; then
+        printf 'skip: DefaultLimitNOFILE уже задан вручную как %s; сохраняю эту политику' "$current_value"
+    elif [[ "$target_conflict" == "1" ]]; then
+        printf 'skip: целевой systemd drop-in занят или изменён вручную'
     else
-        printf 'skip: текущий лимит %s отличается от стандартного systemd; возможна внешняя настройка' "$soft_limit"
+        printf 'apply'
     fi
 }
 
@@ -583,21 +586,7 @@ precheck_swap() {
     esac
 }
 
-unit_has_explicit_nofile() {
-    awk '
-        /^[[:space:]]*\[Service\][[:space:]]*$/ { in_service=1; next }
-        /^[[:space:]]*\[/ { in_service=0 }
-        in_service {
-            line=$0
-            sub(/^[[:space:]]*/, "", line)
-            if (line ~ /^#/ || line == "") next
-            if (line ~ /^LimitNOFILE[[:space:]]*=/) found=1
-        }
-        END { exit !found }
-    '
-}
-
-manager_has_explicit_nofile() {
+manager_nofile_value_from_stream() {
     awk '
         /^[[:space:]]*\[Manager\][[:space:]]*$/ { in_manager=1; next }
         /^[[:space:]]*\[/ { in_manager=0 }
@@ -605,70 +594,57 @@ manager_has_explicit_nofile() {
             line=$0
             sub(/^[[:space:]]*/, "", line)
             if (line ~ /^#/ || line == "") next
-            if (line ~ /^DefaultLimitNOFILE[[:space:]]*=/) found=1
+            if (line ~ /^DefaultLimitNOFILE[[:space:]]*=/) {
+                sub(/^[^=]*=/, "", line)
+                sub(/^[[:space:]]*/, "", line)
+                sub(/[[:space:]]*$/, "", line)
+                value=line
+                found=1
+            }
         }
-        END { exit !found }
+        END {
+            if (found) {
+                if (value == "") print "__EMPTY__"
+                else print value
+            }
+        }
     '
 }
 
-is_managed_xui_limit_file() {
+is_managed_systemd_limit_file() {
     local file="$1" active_count
     [[ -f "$file" && ! -L "$file" ]] || return 1
     managed_marker_matches "$file" || return 1
     active_count="$(awk '!/^[[:space:]]*#/ && /[^[:space:]]/ { count++ } END { print count+0 }' "$file")"
     [[ "$active_count" == "2" ]] || return 1
-    grep -qxF '[Service]' "$file" && grep -qxF 'LimitNOFILE=65535' "$file"
+    grep -qxF '[Manager]' "$file" && grep -qxF 'DefaultLimitNOFILE=65535' "$file"
 }
 
-precheck_xui_limit() {
-    local unit_config manager_config explicit=0 unit_explicit=0 manager_explicit=0 target_conflict=0 decision manager_inspected=0
-    XUI_LIMIT_SOFT=""
-    XUI_LIMIT_SOFT="$(systemctl show -p LimitNOFILESoft --value x-ui.service 2>/dev/null || true)"
-    unit_config="$(systemctl cat x-ui.service 2>/dev/null || true)"
-    if [[ "$XUI_ACTIVE" == "1" && -z "$unit_config" ]]; then
-        unit_explicit=1
-    elif [[ -n "$unit_config" ]] && printf '%s\n' "$unit_config" | unit_has_explicit_nofile; then
-        unit_explicit=1
-    fi
+precheck_global_limit() {
+    local manager_config="" current_value="" inspected=0 target_conflict=0 decision
     if command -v systemd-analyze >/dev/null 2>&1 &&
        manager_config="$(systemd-analyze cat-config systemd/system.conf 2>/dev/null)"; then
-        manager_inspected=1
-        if printf '%s\n' "$manager_config" | manager_has_explicit_nofile; then
-            manager_explicit=1
-        fi
+        inspected=1
+        current_value="$(printf '%s\n' "$manager_config" | manager_nofile_value_from_stream)"
     fi
-    if [[ "$manager_inspected" != "1" ]]; then
-        # Without the manager's effective configuration, its inherited default
-        # cannot safely be distinguished from an administrator policy.
-        manager_explicit=1
-    fi
-    if [[ -L "$XUI_LIMIT_DROPIN" || ( -e "$XUI_LIMIT_DROPIN" && ! -f "$XUI_LIMIT_DROPIN" ) ]]; then
+    if [[ -L "$SYSTEMD_LIMIT_DROPIN" || ( -e "$SYSTEMD_LIMIT_DROPIN" && ! -f "$SYSTEMD_LIMIT_DROPIN" ) ]]; then
         target_conflict=1
-    elif [[ -e "$XUI_LIMIT_DROPIN" ]] && ! is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
+    elif [[ -e "$SYSTEMD_LIMIT_DROPIN" ]] && ! is_managed_systemd_limit_file "$SYSTEMD_LIMIT_DROPIN"; then
         target_conflict=1
-    elif is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
-        unit_explicit=0
     fi
-    if [[ "$unit_explicit" == "1" || "$manager_explicit" == "1" ]]; then
-        explicit=1
-    fi
-    decision="$(decide_xui_limit_action "$XUI_ACTIVE" "$XUI_LIMIT_SOFT" "$explicit" "$target_conflict")"
+    decision="$(decide_global_limit_action "$current_value" "$inspected" "$target_conflict")"
     case "$decision" in
         apply)
-            XUI_LIMIT_ACTION="apply"
-            if [[ "$XUI_ACTIVE" == "1" ]]; then
-                XUI_LIMIT_REASON="повысить лимит x-ui.service до 65535 для следующего запуска службы"
-            else
-                XUI_LIMIT_REASON="подготовить лимит 65535 для x-ui.service на случай последующей установки панели"
-            fi
+            GLOBAL_LIMIT_ACTION="apply"
+            GLOBAL_LIMIT_REASON="задать DefaultLimitNOFILE=65535 по умолчанию для systemd-служб"
             ;;
         already)
-            XUI_LIMIT_ACTION="already"
-            XUI_LIMIT_REASON="текущий мягкий лимит уже не ниже 65535"
+            GLOBAL_LIMIT_ACTION="already"
+            GLOBAL_LIMIT_REASON="действующий общий лимит уже не ниже 65535"
             ;;
         *)
-            XUI_LIMIT_ACTION="skip"
-            XUI_LIMIT_REASON="${decision#skip: }"
+            GLOBAL_LIMIT_ACTION="skip"
+            GLOBAL_LIMIT_REASON="${decision#skip: }"
             ;;
     esac
 }
@@ -725,9 +701,6 @@ inventory_services() {
         printf '  - ещё %s; полный список будет сохранён в резервном отчёте\n' "$((count - 20))"
     fi
     printf '  - x-ui.service active: %s; процесс Xray: %s\n' "$([[ "$XUI_ACTIVE" == 1 ]] && printf yes || printf no)" "$([[ "$XRAY_ACTIVE" == 1 ]] && printf yes || printf no)"
-    if [[ -n "$XUI_LIMIT_SOFT" ]]; then
-        printf '  - x-ui.service LimitNOFILE soft сейчас: %s\n' "$XUI_LIMIT_SOFT"
-    fi
     if [[ -n "$VPN_INTERFACES" ]]; then
         printf '  - VPN-интерфейсы по фактическому типу: %s\n' "${VPN_INTERFACES% }"
     fi
@@ -796,7 +769,7 @@ print_plan() {
     printf '%s  • Попробую включить BBR + fq и сохраню настройки для следующей загрузки, если нет конфликта.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
     printf '%s  • Подберу TCP/UDP-буферы и очереди по RAM, CPU и числу RX-очередей.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
     printf '%s  • Настрою TCP Fast Open, keepalive и общий лимит файловых дескрипторов.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
-    printf '%s  • Подготовлю LimitNOFILE=65535 для x-ui.service, если не задано другое значение.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
+    printf '%s  • Задам общий для systemd-служб предел открытых файлов и сокетов 65535, если нет конфликтующей настройки.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
     printf '%s  • Создам swap 2 GiB при RAM до 2 GiB, если его ещё нет и подходят диск с файловой системой.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
     printf '%s  • Выполню apt update, apt upgrade -y и apt autoclean.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
     printf '%s  • Ограничу journald до 200 MiB, если лимит ещё не задан, и сохраню резервные копии.%s\n' "$COLOR_WHITE" "$COLOR_RESET"
@@ -885,17 +858,17 @@ write_network_dropin() {
     mv -f -- "$temporary" "$NETWORK_DROPIN"
 }
 
-write_xui_limit_dropin() {
+write_systemd_limit_dropin() {
     local temporary
-    install -d -m 755 "$(dirname "$XUI_LIMIT_DROPIN")"
-    temporary="$(mktemp "${XUI_LIMIT_DROPIN}.tmp.XXXXXX")"
+    install -d -m 755 "$(dirname "$SYSTEMD_LIMIT_DROPIN")"
+    temporary="$(mktemp "${SYSTEMD_LIMIT_DROPIN}.tmp.XXXXXX")"
     {
         printf '%s\n' "$MANAGED_MARKER"
-        printf '%s\n' '[Service]' 'LimitNOFILE=65535'
+        printf '%s\n' '[Manager]' 'DefaultLimitNOFILE=65535'
     } > "$temporary"
     chmod 644 "$temporary"
     chown root:root "$temporary"
-    mv -f -- "$temporary" "$XUI_LIMIT_DROPIN"
+    mv -f -- "$temporary" "$SYSTEMD_LIMIT_DROPIN"
 }
 
 build_swap_candidate() {
@@ -1083,28 +1056,25 @@ apply_network() {
     return 0
 }
 
-apply_xui_limit() {
-    local backup="" actual_limit load_state
-    backup="$(backup_target "$XUI_LIMIT_DROPIN")"
-    if ! write_xui_limit_dropin || ! systemctl daemon-reload; then
-        printf 'Не удалось загрузить x-ui.service drop-in.\n' >&2
-        restore_target "$XUI_LIMIT_DROPIN" "$backup"
-        systemctl daemon-reload >/dev/null 2>&1 || true
+apply_global_limit() {
+    local backup="" manager_config="" effective_value=""
+    backup="$(backup_target "$SYSTEMD_LIMIT_DROPIN")"
+    if ! write_systemd_limit_dropin; then
+        printf 'Не удалось записать общий systemd drop-in.\n' >&2
+        restore_target "$SYSTEMD_LIMIT_DROPIN" "$backup"
         return 1
     fi
-    load_state="$(systemctl show -p LoadState --value x-ui.service 2>/dev/null || true)"
-    actual_limit="$(systemctl show -p LimitNOFILESoft --value x-ui.service 2>/dev/null || true)"
-    if [[ "$load_state" == "not-found" ]]; then
-        if is_managed_xui_limit_file "$XUI_LIMIT_DROPIN"; then
-            return 0
-        fi
-    elif [[ "$actual_limit" == "65535" ]]; then
-        return 0
+    manager_config="$(systemd-analyze cat-config systemd/system.conf 2>/dev/null)" || manager_config=""
+    effective_value="$(printf '%s\n' "$manager_config" | manager_nofile_value_from_stream)"
+    if ! limit_soft_meets_target "$effective_value"; then
+        printf 'Проверка DefaultLimitNOFILE=65535 не прошла; восстанавливаю прежний drop-in.\n' >&2
+        restore_target "$SYSTEMD_LIMIT_DROPIN" "$backup"
+        return 1
     fi
-    if [[ "$load_state" == "not-found" || "$actual_limit" != "65535" ]]; then
-        printf 'Проверка LimitNOFILE=65535 не прошла; восстанавливаю прежний drop-in.\n' >&2
-        restore_target "$XUI_LIMIT_DROPIN" "$backup"
-        systemctl daemon-reload >/dev/null 2>&1 || true
+    if ! systemctl daemon-reexec; then
+        printf 'systemd не принял новые значения; восстанавливаю прежний drop-in.\n' >&2
+        restore_target "$SYSTEMD_LIMIT_DROPIN" "$backup"
+        systemctl daemon-reexec >/dev/null 2>&1 || true
         return 1
     fi
     return 0
@@ -1160,9 +1130,9 @@ write_final_summary() {
     [[ "$JOURNAL_ACTION" == "apply" ]] && printf 'journald SystemMaxUse=200M: применён и проверен.\n'
     [[ "$JOURNAL_ACTION" == "already" ]] && printf 'journald SystemMaxUse=200M: уже был задан.\n'
     [[ "$JOURNAL_ACTION" == "skip" ]] && printf 'journald: пропущен — %s.\n' "$JOURNAL_REASON"
-    [[ "$XUI_LIMIT_ACTION" == "apply" ]] && printf 'x-ui.service LimitNOFILE=65535 настроен для следующего старта службы.\n'
-    [[ "$XUI_LIMIT_ACTION" == "already" ]] && printf 'x-ui.service: текущий LimitNOFILE уже достаточен.\n'
-    [[ "$XUI_LIMIT_ACTION" == "skip" ]] && printf 'x-ui.service LimitNOFILE: пропущен — %s.\n' "$XUI_LIMIT_REASON"
+    [[ "$GLOBAL_LIMIT_ACTION" == "apply" ]] && printf 'Общий предел systemd-служб DefaultLimitNOFILE=65535 применён; уже запущенные процессы сохраняют прежнее значение до перезапуска.\n'
+    [[ "$GLOBAL_LIMIT_ACTION" == "already" ]] && printf 'Общий предел systemd-служб: %s.\n' "$GLOBAL_LIMIT_REASON"
+    [[ "$GLOBAL_LIMIT_ACTION" == "skip" ]] && printf 'Общий предел systemd-служб: пропущен — %s.\n' "$GLOBAL_LIMIT_REASON"
     [[ "$CONNTRACK_NOTE" == *"близко к пределу"* ]] && printf 'Внимание: таблица conntrack заполнена близко к пределу; её максимум скрипт не менял.\n'
     return 0
 }
@@ -1212,7 +1182,7 @@ main() {
     precheck_network
     precheck_journal
     precheck_swap
-    precheck_xui_limit
+    precheck_global_limit
     precheck_conntrack
 
     configure_colors
@@ -1251,7 +1221,7 @@ main() {
     precheck_sysctl
     precheck_network
     precheck_journal
-    precheck_xui_limit
+    precheck_global_limit
     precheck_conntrack
     if [[ "$SYSCTL_ACTION" == "apply" ]] && ! apply_sysctl; then
         failure=1
@@ -1268,10 +1238,10 @@ main() {
         JOURNAL_ACTION="skip"
         JOURNAL_REASON="ошибка применения или проверки; прежний файл восстановлен, если это удалось"
     fi
-    if [[ "$XUI_LIMIT_ACTION" == "apply" ]] && ! apply_xui_limit; then
+    if [[ "$GLOBAL_LIMIT_ACTION" == "apply" ]] && ! apply_global_limit; then
         failure=1
-        XUI_LIMIT_ACTION="skip"
-        XUI_LIMIT_REASON="ошибка загрузки или проверки systemd drop-in; исходный файл восстановлен, если это удалось"
+        GLOBAL_LIMIT_ACTION="skip"
+        GLOBAL_LIMIT_REASON="ошибка проверки или загрузки systemd drop-in; исходный файл восстановлен, если это удалось"
     fi
 
     if [[ "$failure" == "1" ]]; then
