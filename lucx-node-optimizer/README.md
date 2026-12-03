@@ -1,18 +1,12 @@
-# LucX Node Optimizer 0.1.3
+# LucX Node Optimizer
 
 Автонастройка Debian/Ubuntu под TCP/UDP VPN: LucX-UI/Xray/VLESS, AmneziaWG, sing-box, Hysteria и похожие нагрузки. Наличие панели для работы не требуется. Проект состоит из одного Bash-скрипта; тесты находятся отдельно.
 
 ## Запуск
 
-После публикации скрипта в указанном raw URL на целевом Debian/Ubuntu сервере достаточно вставить одну команду в терминал:
-
 ```bash
 curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
 ```
-
-Это одна команда: она передаёт скрипт напрямую Bash с root-правами. Распаковывать проект, создавать файл и переходить в каталог не нужно. Нужны работающий systemd и терминал. Подтверждения читаются с `/dev/tty`, поэтому скрипт может принимать команды из канала и при этом ждать Enter в терминале. На первом `[Y/n]` нажмите Enter, чтобы применить показанный план; APT покажет обычный вывод загрузки и установки пакетов. После завершения проверок второй `[Y/n]` предложит перезагрузку. При ошибке автоматическая перезагрузка не предлагается. Если вы уже вошли как root, уберите `sudo`.
-
-В интерактивном терминале заголовок выводится голубым, пояснение и вопросы — жёлтым, список действий — белым. В терминале без поддержки цветов оформление остаётся обычным.
 
 ## Что проверяет
 
@@ -38,36 +32,10 @@ curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-
 
 ## Границы изменений
 
-Скрипт не устанавливает и не использует Docker; не меняет конфигурацию панели/VPN, inbound, пользователей, подписки или GitHub Gists. Он не меняет SSH, firewall, маршрутизацию, forwarding, DNS или аппаратное число NIC-очередей. `udp_mem` и `nf_conntrack_max` остаются под управлением ядра.
-
-Инструкция «Железная нода» v1 описывает отдельную схему AmneziaWG + FRP с Docker. Эта версия оптимизатора не разворачивает такую схему и не редактирует её конфиги. Она выполняет только явно описанные системные действия.
+Скрипт не устанавливает и не использует Docker; не меняет конфигурацию панели/VPN, inbound, пользователей, подписки. Он не меняет SSH, firewall, маршрутизацию, forwarding, DNS или аппаратное число NIC-очередей. `udp_mem` и `nf_conntrack_max` остаются под управлением ядра.
 
 ## Резервные копии и ограничения отката
 
 Перед редактированием drop-in или `/etc/fstab` скрипт сохраняет исходный файл, если он существовал, в каталоге `/var/backups/lucx-node-optimizer/` с правами доступа root-only. Там же создаются `inventory.txt`, полный `sysctl-all.txt` и список активных служб.
 
-**`apt upgrade` необратим для этого инструмента.** Скрипт не делает снимок диска, не сохраняет старые пакеты и не умеет откатывать частично или полностью обновлённые пакеты. APT может перезапустить службы, а неудачное обновление может оставить систему в частично обновлённом состоянии. При ошибке APT дальнейшие оптимизации и запрос автоматической перезагрузки пропускаются.
-
 Изменение journald ограничивает объём журнала при его обслуживании; оно не является командой немедленного удаления старых журналов. Sysctl-директива `default_qdisc` задаёт значение по умолчанию, но не перенастраивает очереди уже существующих интерфейсов. Общий `DefaultLimitNOFILE` — это потолок числа открытых файлов и сокетов для каждого процесса systemd-службы, а не ускоритель и не заранее выделенная память. Если процесс упрётся в меньший лимит, он может перестать принимать новые подключения или открывать файлы. Системный `fs.file-max` — отдельный общий потолок на весь сервер. Службы с собственным `LimitNOFILE` и уже работающие процессы глобальное значение не меняет. Некоторые старые программы, использующие `select()`, несовместимы с файловыми дескрипторами выше 1023.
-
-## Проверки разработчика
-
-```bash
-bash tests/run-tests.sh
-shellcheck lucx-node-optimizer.sh tests/run-tests.sh
-```
-
-Тесты проверяют расчёт swap, буферов и очередей, обнаружение NIC, разбор sysctl/journald и общего systemd-лимита файлов, успешную, частичную и неуспешную попытку BBR/fq. Они не запускают APT, не создают swap и не эмулируют целиком реальный сервер.
-
-## Источники
-
-- [LucX-UI: репозиторий и текущая документация](https://github.com/AlexeyLCP/lucx-ui)
-- [LucX-UI: install.sh](https://github.com/AlexeyLCP/lucx-ui/blob/main/install.sh)
-- [LucX-UI: x-ui.service.debian](https://github.com/AlexeyLCP/lucx-ui/blob/main/x-ui.service.debian)
-- [systemd: journald.conf](https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html)
-- [systemd: system.conf и общий лимит служб](https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html)
-- [systemd: sysctl.d](https://www.freedesktop.org/software/systemd/man/latest/sysctl.d.html)
-- [Linux kernel: IP sysctl и TCP buffer autotuning](https://docs.kernel.org/networking/ip-sysctl.html)
-- [Linux kernel: conntrack sysctl](https://docs.kernel.org/networking/nf_conntrack-sysctl.html)
-- [Linux: swapon и требования к swap-файлам](https://man7.org/linux/man-pages/man8/swapon.8.html)
-- [systemd: LimitNOFILE](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)
