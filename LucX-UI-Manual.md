@@ -375,9 +375,9 @@ reboot
    -  написать в поле `Hostname`: `ваш домен или поддомен`
    -  скопировать промпт:
 ```text
-Create a distinctive, self-contained static website with three to five HTML pages, shared external CSS, an SVG favicon, a custom 404 page, and no remote resources. Use plain HTML/CSS and optional same-origin external JavaScript. Do not use inline script, inline CSS, forms, analytics, service workers, frames, or a client-side router. Output only deployable files, with index.html at the root and ordinary .html files for clean extensionless links. Do not mention Telegram or a proxy. Choose a modern, popular, and informative topic for the website. Provide a ZIP archive containing the entire website, ready for download.
+Create a distinctive, self-contained static website with three to five HTML pages, shared external CSS, an SVG favicon, a custom 404 page, and no remote resources. Use plain HTML/CSS and optional same-origin external JavaScript. Do not use inline script, inline CSS, forms, analytics, service workers, frames, or a client-side router. With normal .html links that open without errors. Output only deployable files, with index.html at the root and ordinary .html files. Do not mention Telegram or a proxy. Choose a modern, popular, and informative topic for the website. Provide a ZIP archive containing the entire website, ready for download.
 ```
-   -  открыть [Gemini](https://gemini.google.com), дать ему этот промпт, подождать, скачать ZIP архив с сайтом
+   -  открыть [Google в Режиме ИИ](https://www.google.com/aimode), дать ему этот промпт, сказать ему `делай` после рекламы, подождать, скачать ZIP архив с сайтом
    -  нажимать кнопку `ZIP` пока не нужно
    -  нажать кнопку `Создать`
    -  нажать ✏️ (редактировать) в строке `Cover site`
@@ -771,4 +771,3 @@ WG Tunnel - https://wgtunnel.com/download
 Trust Tunnel - https://trusttunnel.org
 
 ---
-ё
