@@ -601,14 +601,16 @@ systemctl list-timers lucx-maintenance.timer
 
 ### **6. Просмотр журнала выполнения**
 
+Посмотреть журнал последнего обновления:
+
 ```bash
-journalctl -u lucx-maintenance.service -n 100 --no-pager
+journalctl -u lucx-maintenance.service
 ```
 
-Следить за выполнением в реальном времени:
+Посмотреть только последние 100 строк:
 
 ```bash
-journalctl -u lucx-maintenance.service -f
+journalctl -u lucx-maintenance.service -n 100 --no-pager
 ```
 
 ### **7. Управление таймером**
@@ -623,6 +625,12 @@ systemctl disable --now lucx-maintenance.timer
 
 ```bash
 systemctl enable --now lucx-maintenance.timer
+```
+
+### **7. Тестовый запуск**
+
+```bash
+systemctl start lucx-maintenance.service
 ```
 
 ### **Как это работает**
