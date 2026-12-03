@@ -10,7 +10,7 @@
 ## Покупка зарубежом
 
 <details>
-     <summary>[открыть]</summary>
+     <summary> ▶️ открыть ◀️ </summary>
 <br>
 
 ⬇️⬇️⬇️
@@ -31,7 +31,7 @@
 ## Про субдомены
 
 <details>
-     <summary>[открыть]</summary>
+     <summary> ▶️ открыть ◀️ </summary>
 <br>
 
 ⬇️⬇️⬇️
@@ -56,7 +56,7 @@
 ## Полезные ссылки
 
 <details>
-     <summary>[открыть]</summary>
+     <summary> ▶️ открыть ◀️ </summary>
 <br>
 
 ⬇️⬇️⬇️
@@ -341,7 +341,7 @@ reboot
 
 :rainbow_flag: Флаг страны или любой другой эмодзи в качестве favicon панели:
 <details>
-     <summary>[открыть]</summary>
+     <summary> ▶️ открыть ◀️ </summary>
 <br>
 
 ⬇️⬇️⬇️
