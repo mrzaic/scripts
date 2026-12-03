@@ -52,6 +52,19 @@
 ## 0. Подготовка сервера:
 
 1️⃣ Обновить сервер, [зайти через SSH](https://share.google/aimode/k1zWQsw9KoxTISMBn) и ввести команду:
+
+### **1. Ставим Firewall**
+
+```bash
+apt update && apt install -y ufw
+```
+
+### **2. Запускаем обновление и оптимизацию сервера**
+
+```bash
+curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
+```
+
 ```bash
 apt update && apt upgrade -y && apt autoclean
 ```
