@@ -172,27 +172,42 @@ Note: Option 4 serves the panel over plain HTTP — only safe behind nginx/Caddy
 Choose an option (default 2 for IP):
 ```
 - нажмите `1` и нажите `Enter`
+
+---
+
 - введите ваш домен или поддомен:
 ```text
 Please enter your domain name:
 ```
 - напишите `ваш домен или поддомен` и нажите `Enter`
+
+---
+
 - Какой внутренний локальный порт, на котором будет слушать ACME-клиент acme.sh во время проверки домена Let's Encrypt:
 ```text
 Loopback port for acme.sh (default 29380, not 80):
 ```
 - просто нажмите `Enter`
+
+---
+
 - хотите ли вы изменить команду, которая запускается при каждом обнолении сертификата?
 ```text
 This command will run on every certificate issue and renew.
 Would you like to modify --reloadcmd for ACME? (y/n):
 ```
 - нажмите `n` и нажите `Enter`
+
+---
+
 - хотите использовать выпущенный сертификат для панели?
 ```text
 Would you like to set this certificate for the panel? (y/n):
 ```
 - нажмите `y` и нажите `Enter`
+
+---
+
 - установка панели выполнена:
 ```text
 ═══════════════════════════════════════════
@@ -200,6 +215,15 @@ Would you like to set this certificate for the panel? (y/n):
 ═══════════════════════════════════════════
 ```
 
+---
+
+- установка утилиты Fail2ban:
+```text
+Install Fail2ban and enable IP Limit? [Default n]:
+```
+- нажмите `y` и нажите `Enter`
+
+---
 
 ✅ Дождитесь полного окончания установки (когда строчечки перестанут бежать по экрану и страшный компьютер перестанет печатать всё за вас), отмотайте строчки на сообщение `Panel Installation Complete!` и скопируйте его целиком.
 
