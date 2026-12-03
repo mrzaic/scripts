@@ -100,6 +100,39 @@ curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-
 
 Про что скрипт: [RKN-Guard](https://github.com/Flecksis/rkn-guard)
 
+<details>
+     <summary> ⚠️ ИЛИ альтернативный вариант ⚠️ </summary>
+<br>
+
+⬇️⬇️⬇️
+
+Если по какимто причинам вас не устраивает утилита RKN-Guard, то можно использовать встроенный функционал панели.
+
+
+
+Установите утилиту ipset сейчас:
+```bash
+sudo apt update && sudo apt install -y ipset
+```
+
+Пункт 4 целиком пропустите. А после установки панели и входа в неё в меню панели пункт "Защита от сканеров", добавьте весь список:
+
+```text
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/antiscanner.list
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/skipa.list
+https://raw.githubusercontent.com/C24Be/AS_Network_List/main/blacklists/blacklist.txt
+https://raw.githubusercontent.com/tread-lightly/CyberOK_Skipa_ips/main/lists/skipa_cidr.txt
+https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
+```
+
+И включите защиту от сканеров, переключив переключатель `Включить защиту от сканеров`
+
+⬆️⬆️⬆️
+
+<br>
+</details>
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Flecksis/rkn-guard/master/install.sh | sudo bash -s -- install
 ```
@@ -236,6 +269,37 @@ Install Fail2ban and enable IP Limit? [Default n]:
 ```bash
 reboot
 ```
+
+---
+
+## 1.5 Настройки панели (опционально):
+
+
+:rainbow_flag: Флаг страны или любой другой эмодзи в качестве favicon панели:
+<details>
+     <summary>[открыть]</summary>
+<br>
+
+⬇️⬇️⬇️
+
+1. Перейдите по адресу: https://ru.piliapp.com/emoji/list/
+2. Найдите [флаг](https://ru.piliapp.com/emoji/list/flags/#emoji-list) нужной вам страны или любой другой эмодзи
+3. При нажатии на эмодзи он автоматически копируется в буфер обмена
+4. Перейдите по адресу: https://www.ilovesvg.com/emoji-to-svg-converter
+5. Вставьте эмодзи в поле ввода и нажмите "Convert emoji text"
+6. Далее нажмите кнопку "Copy SVG" под картинкой
+7. Перейдите по адресу: https://www.base64encode.org или https://encodeall.github.io/base64_encode.html
+8. Вставьте содержимое буфера обмена в верхнее поле и нажмите кнопку "ENCODE"
+9. Далее под нижнем полем ввода нажмите кнопку "Copy to clipboard"
+10. Перейдите в панель LucX-UI в раздел меню `Настройки панели` -> `Панель`, в поле `Иконка вкладки` вставьте содержимое буфера обмена
+11. Нажмите кнопку `Сохранить`, а затем `Перезапустить панель`
+
+Итогом будет иконка во вкладке браузера, которая позволит вам легче находить и понимать где какая панель.
+
+⬆️⬆️⬆️
+
+<br>
+</details>
 
 ---
 
