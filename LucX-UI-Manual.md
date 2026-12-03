@@ -123,7 +123,7 @@ reboot
 bash <(curl -fL https://raw.githubusercontent.com/AlexeyLCP/lucx-ui/main/install.sh)
 ```
 
-Ответы на вопросы при установке:
+### Ответы на вопросы при установке:
 
 - выбор базы данных для работы панели:
 ```text
@@ -136,11 +136,15 @@ Choose [1]:
 ```
 - просто нажмите `Enter`
 
+---
+
 - Хотите ли вы указать порт на котором будет работать панель или пусть будет случайный:
 ```text
 Would you like to customize the Panel Port settings? (If not, a random port will be applied) [y/N]:
 ```
 - просто нажмите `Enter`
+
+---
 
 - настройка SSL сертификата для вашего домена, работы панели и работы VPN протоколов на этом домене:
 ```text
@@ -188,6 +192,7 @@ Would you like to set this certificate for the panel? (y/n):
      Panel Installation Complete!
 ═══════════════════════════════════════════
 ```
+
 
 ✅ Дождитесь полного окончания установки (когда строчечки перестанут бежать по экрану и страшный компьютер перестанет печатать всё за вас), отмотайте строчки на сообщение `Panel Installation Complete!` и скопируйте его целиком.
 
