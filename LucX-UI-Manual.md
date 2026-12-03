@@ -124,6 +124,7 @@ bash <(curl -fL https://raw.githubusercontent.com/AlexeyLCP/lucx-ui/main/install
 ```
 
 Ответы на вопросы при установке:
+
 - выбор базы данных для работы панели:
 ```text
 ═══════════════════════════════════════════
@@ -134,11 +135,13 @@ bash <(curl -fL https://raw.githubusercontent.com/AlexeyLCP/lucx-ui/main/install
 Choose [1]:
 ```
 - просто нажмите `Enter`
+
 - Хотите ли вы указать порт на котором будет работать панель или пусть будет случайный:
 ```text
-Would you like to customize the Panel Port settings? (If not, a random port will be applied) [y/n]:
+Would you like to customize the Panel Port settings? (If not, a random port will be applied) [y/N]:
 ```
-- нажмите `n` и нажите `Enter`
+- просто нажмите `Enter`
+
 - настройка SSL сертификата для вашего домена, работы панели и работы VPN протоколов на этом домене:
 ```text
 ═══════════════════════════════════════════
