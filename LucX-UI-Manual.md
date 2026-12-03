@@ -453,6 +453,136 @@ tg://webproxy?server=ВАШ_ДОМЕН&secret=СЕКРЕТ
 
 ---
 
+# Автообновление (опционально)
+
+Ниже полный блок, который создаёт скрипт обслуживания, systemd-службу и таймер. Каждый день в **03:30 по московскому времени** сервер обновляет Debian, затем LucX-UI и, если всё прошло успешно, перезагружается.
+
+### **1. Создание скрипта обновления**
+
+```bash
+cat > /usr/local/sbin/lucx-maintenance.sh <<'EOF'
+#!/bin/bash
+set -Eeuo pipefail
+
+echo "===== LucX maintenance started: $(date -Is) ====="
+
+echo "===== APT UPDATE ====="
+apt-get update
+
+echo "===== APT UPGRADE ====="
+DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get upgrade -y
+
+echo "===== APT AUTOCLEAN ====="
+apt-get autoclean -y
+
+echo "===== LucX-UI UPDATE ====="
+printf 'y\n' | x-ui update
+
+echo "===== Maintenance completed: $(date -Is) ====="
+echo "===== Rebooting server in 10 seconds ====="
+sleep 10
+systemctl reboot
+EOF
+
+chmod 700 /usr/local/sbin/lucx-maintenance.sh
+```
+
+### **2. Создание systemd-службы**
+
+```bash
+cat > /etc/systemd/system/lucx-maintenance.service <<'EOF'
+[Unit]
+Description=LucX automatic system and panel update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lucx-maintenance.sh
+StandardOutput=journal
+StandardError=journal
+EOF
+```
+
+### **3. Создание таймера на 03:30 МСК**
+
+```bash
+cat > /etc/systemd/system/lucx-maintenance.timer <<'EOF'
+[Unit]
+Description=Daily LucX maintenance at 03:30 Moscow time
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Moscow
+Persistent=true
+Unit=lucx-maintenance.service
+
+[Install]
+WantedBy=timers.target
+EOF
+```
+
+### **4. Активация таймера**
+
+```bash
+systemctl daemon-reload
+
+systemd-analyze calendar '*-*-* 03:30:00 Europe/Moscow'
+
+systemctl enable --now lucx-maintenance.timer
+```
+
+### **5. Проверка расписания**
+
+```bash
+systemctl status lucx-maintenance.timer --no-pager
+systemctl list-timers lucx-maintenance.timer
+```
+
+В выводе `list-timers` смотри колонку `NEXT` — там должно быть следующее срабатывание в 03:30 МСК.
+
+### **6. Просмотр журнала выполнения**
+
+```bash
+journalctl -u lucx-maintenance.service -n 100 --no-pager
+```
+
+Следить за выполнением в реальном времени:
+
+```bash
+journalctl -u lucx-maintenance.service -f
+```
+
+### **7. Управление таймером**
+
+Остановить автоматическое обслуживание:
+
+```bash
+systemctl disable --now lucx-maintenance.timer
+```
+
+Включить обратно:
+
+```bash
+systemctl enable --now lucx-maintenance.timer
+```
+
+### **Как это работает**
+
+1. **03:30 МСК** — запускается обслуживание.
+2. Выполняется `apt-get update` и `apt-get upgrade -y`.
+3. Выполняется `apt-get autoclean`.
+4. Запускается `x-ui update`, ему передаётся подтверждение `y`.
+5. Если все предыдущие команды завершились успешно — пауза 10 секунд и перезагрузка VPS.
+
+**Важные замечания:**
+
+- `set -Eeuo pipefail` останавливает скрипт при ошибке. Если обновление не удалось, до перезагрузки дело не дойдёт.
+- `Persistent=true` позволяет выполнить пропущенный запуск после включения выключенного сервера.
+- Автоматический `reboot` означает, что после успешного обновления VPS будет недоступен на время перезагрузки.
+- Первый запуск лучше проверить вручную в удобное время, учитывая, что он закончится перезагрузкой.
+
+---
+
 # Клиенты
 
 INCY - https://incy.cc
