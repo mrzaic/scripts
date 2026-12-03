@@ -59,36 +59,7 @@
 apt update && apt install -y ufw
 ```
 
-### **2. Запускаем обновление и оптимизацию сервера**
-
-Про что скрипт: [readme.md](lucx-node-optimizer/README.md)
-
-```bash
-curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
-```
-
-```bash
-apt update && apt upgrade -y && apt autoclean
-```
-
-2️⃣ Закрыться от лишнего шума, запустить [скрипт](https://github.com/Flecksis/rkn-guard):
-```bash
-curl -fsSL https://raw.githubusercontent.com/Flecksis/rkn-guard/master/install.sh | sudo bash -s -- install
-```
-
-Добавьте дополнительный список после установки. Команда `rkn` в терминале, затем выбрать пункт меню 6, потом 1. После добавления включите этот список, выберите пункт меню 2, потом 1. Список для добавления:
-
-```bash
-https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
-```
-
-3️⃣ Чтобы не переполнялись логи системы, ввести команду:
-```bash
-sed -i 's/#SystemMaxUse=/SystemMaxUse=200M/' /etc/systemd/journald.conf
-systemctl restart systemd-journald
-```
-
-4️⃣ Автообнвление безопасности
+### **2. Включаем автообнвление безопасности**
 
 ℹ️ От блокировки на спасёт, но в целом полезно. Автоматическое обновление критические уязвимости в Linux, в OpenSSL, SSH и других системных библиотеках.
 
@@ -109,7 +80,35 @@ dpkg-reconfigure -plow unattended-upgrades
 
 На вопрос отвечайте "Yes" (просто нажмите `Enter`)
 
-5️⃣ Перезагрузка
+
+### **3. Запускаем обновление и оптимизацию сервера**
+
+Про что скрипт: [readme.md](lucx-node-optimizer/README.md)
+
+```bash
+curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
+```
+
+### **4. Ставим анти сканер**
+
+Про что скрипт: [RKN-Guard](https://github.com/Flecksis/rkn-guard)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Flecksis/rkn-guard/master/install.sh | sudo bash -s -- install
+```
+
+Добавьте дополнительный список после установки. Команда `rkn` в терминале, затем выбрать пункт меню 6, потом 1.
+
+Список для добавления:
+
+```bash
+https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
+```
+
+После добавления включите этот список, выберите пункт меню 2, потом 1. 
+
+Перезагрузка
+
 ```bash
 reboot
 ```
