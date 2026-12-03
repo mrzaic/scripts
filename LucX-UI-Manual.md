@@ -20,6 +20,7 @@
 
 В качестве благодарности за инструкцию можете зарегистрироваться по моим реферальным ссылкам — через [сайт](https://altyn.one?altyn=DuLBUTQ) или [Telegram-бота](https://telegram.me/Altyn_Wallet_bot?start=DuLBUTQ).
 </details>
+
 ## Про субдомены
 
 <details>
