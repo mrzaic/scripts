@@ -627,7 +627,7 @@ systemctl disable --now lucx-maintenance.timer
 systemctl enable --now lucx-maintenance.timer
 ```
 
-### **7. Тестовый запуск**
+### **8. Тестовый запуск**
 
 ```bash
 systemctl start lucx-maintenance.service
