@@ -51,7 +51,7 @@
 
 ## 0. Подготовка сервера:
 
-1️⃣ Обновить сервер, [зайти через SSH](https://share.google/aimode/k1zWQsw9KoxTISMBn) и ввести команду:
+### 🔃 Обновляем и оптимизируем сервер, [зайти через SSH](https://share.google/aimode/k1zWQsw9KoxTISMBn) и ввести команды:
 
 ### **1. Ставим Firewall**
 
@@ -60,6 +60,8 @@ apt update && apt install -y ufw
 ```
 
 ### **2. Запускаем обновление и оптимизацию сервера**
+
+Про что скрипт: [readme.md](lucx-node-optimizer/README.md)
 
 ```bash
 curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
