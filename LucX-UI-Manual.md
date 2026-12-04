@@ -126,6 +126,14 @@ https://scamalytics.com
 
 ### 🔃 Обновляем и оптимизируем сервер, [зайти через SSH](https://share.google/aimode/k1zWQsw9KoxTISMBn) и ввести команды:
 
+### **0. Меняем имя сервера**
+
+ℹ️ Запустите скрипт, укажите свой домен или субдомен, в общем то что у вас в DNS записях ведёт на IP вашего сервера
+
+```bash
+bash <(curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/set-hostname.sh')
+```
+
 ### **1. Ставим Firewall**
 
 ```bash
