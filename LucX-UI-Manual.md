@@ -63,6 +63,12 @@
 
 ---
 
+Для управления сервером по SSH - [MobaXterm](https://www.google.com/search?q=MobaXterm+by+DeltaFoX+rsload)
+
+ℹ️ Удобный клиент для SSH и RDP подключений под Windows.
+
+---
+
 Под каким IP адресом вас видно в интернет:
 
 https://ipleak.net
