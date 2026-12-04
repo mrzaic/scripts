@@ -117,8 +117,7 @@ https://scamalytics.com
 - протокол VLESS + Reality (TCP 443 порт)
 - маскировка за 443 портом
 - сайта-заглушки (TCP 443 порт) Cover Site
-- перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI)
-- перевод панели за 443 порт
+- [перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI) и перевод панели за 443 порт](#5-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless-%D0%BD%D0%B0-self-sni)
 - [прокси Telegram WEB Proxy (TCP 443 порт)](#6-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-telegram-web-proxy-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
 - [протокол AmneziaWG 3.1 (UDP случайный порт)](#7-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-amneziawg-%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D0%B8-31)
 - [протокол Hysteria2 (UDP случайный порт)](#8-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-hysteria2-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
