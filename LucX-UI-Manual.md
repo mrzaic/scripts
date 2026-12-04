@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/LucX-UI_title.svg" alt="LucX-UI">
+</p>
+
 # Установка и настройка панели LucX-UI
 
 🔗 https://github.com/AlexeyLCP/lucx-ui
