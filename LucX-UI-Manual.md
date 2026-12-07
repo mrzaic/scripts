@@ -515,6 +515,10 @@ Create a distinctive, self-contained static website with three to five HTML page
    -  выбрать в списке `Транспорт`: `XHTTP`
    -  написать в поле `Хост`: `ваш домен или поддомен`
    -  написать в поле `Путь`: `/api/v2/client/sync`
+   -  выбрать в списке `Режим`: `stream-up`
+   -  включить переключатель `Padding Obfs Mode`
+   -  выбрать в списке `Padding Method`: `tokenish`
+   -  включить переключатель `XMUX`
 
 5️⃣ Нажать кнопку `Сохранить изменения`
 
