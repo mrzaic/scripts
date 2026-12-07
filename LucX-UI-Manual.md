@@ -116,12 +116,12 @@ https://scamalytics.com
 ---
 
 📄 Далее в инструкции вы найдёте:
-- [подготовка сервера](#0-%D0%BF%D0%BE%D0%B4%D0%B3%D0%BE%D1%82%D0%BE%D0%B2%D0%BA%D0%B0-%D1%81%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D0%B0)
-- [установка панели LucX-UI](#1-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D0%B8)
-- [протокол VLESS + Reality (TCP 443 порт)](#2-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-vless--raw--reality-%D0%BF%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D1%8F)
-- [маскировка за 443 портом](#3-%D0%B2%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5-masking)
-- [сайта-заглушки (TCP 443 порт) Cover Site](#4-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-cover-site-%D1%81%D0%B0%D0%B9%D1%82-%D0%B7%D0%B0%D0%B3%D0%BB%D1%83%D1%88%D0%BA%D0%B0)
-- [перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI) и перевод панели за 443 порт](#5-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless-%D0%BD%D0%B0-self-sni)
+- 0. [подготовка сервера](#0-%D0%BF%D0%BE%D0%B4%D0%B3%D0%BE%D1%82%D0%BE%D0%B2%D0%BA%D0%B0-%D1%81%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D0%B0)
+- 1. [установка панели LucX-UI](#1-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D0%B8)
+- 2. [протокол VLESS + Reality (TCP 443 порт)](#2-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-vless--raw--reality-%D0%BF%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D1%8F)
+- 3. [маскировка за 443 портом](#3-%D0%B2%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5-masking)
+- 4. [сайта-заглушки (TCP 443 порт) Cover Site](#4-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-cover-site-%D1%81%D0%B0%D0%B9%D1%82-%D0%B7%D0%B0%D0%B3%D0%BB%D1%83%D1%88%D0%BA%D0%B0)
+- 5. [перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI) и перевод панели за 443 порт](#5-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless--raw-%D0%BD%D0%B0-self-sni-reality)
 - [прокси Telegram WEB Proxy (TCP 443 порт)](#6-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-telegram-web-proxy-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
 - [протокол AmneziaWG 3.1 (UDP случайный порт)](#7-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-amneziawg-%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D0%B8-31)
 - [протокол Hysteria2 (UDP случайный порт)](#8-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-hysteria2-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
