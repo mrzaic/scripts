@@ -116,20 +116,21 @@ https://scamalytics.com
 ---
 
 📄 Далее в инструкции вы найдёте:
-0. [подготовка сервера](#0-%D0%BF%D0%BE%D0%B4%D0%B3%D0%BE%D1%82%D0%BE%D0%B2%D0%BA%D0%B0-%D1%81%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D0%B0)
-1. [установка панели LucX-UI](#1-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D0%B8)
-2. [протокол VLESS + Reality (TCP 443 порт)](#2-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-vless--raw--reality-%D0%BF%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D1%8F)
-3. [маскировка за 443 портом](#3-%D0%B2%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5-masking)
-4. [сайта-заглушки (TCP 443 порт) Cover Site](#4-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-cover-site-%D1%81%D0%B0%D0%B9%D1%82-%D0%B7%D0%B0%D0%B3%D0%BB%D1%83%D1%88%D0%BA%D0%B0)
-5. [перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI) и перевод панели за 443 порт](#5-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless--raw-%D0%BD%D0%B0-self-sni-reality) <br>
-5.1 [перевод протокола VLESS + Reality на XHTTP транспорт](#51-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless--raw-%D0%BD%D0%B0-vless--xhttp--self-sni-reality) 
-6. [прокси Telegram WEB Proxy (TCP 443 порт)](#6-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-telegram-web-proxy-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
-7. [протокол AmneziaWG 3.1 (UDP случайный порт)](#7-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-amneziawg-%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D0%B8-31)
-8. [протокол Hysteria2 (UDP случайный порт)](#8-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-hysteria2-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
-9. [вывод трафика через WARP](#9-%D0%B2%D1%8B%D1%85%D0%BE%D0%B4-%D1%87%D0%B5%D1%80%D0%B5%D0%B7-warp)
-10. [настройка простого каскада](#%D0%BA%D0%B0%D1%81%D0%BA%D0%B0%D0%B4-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
-11. [настройка автоматического обновления сервера и панели](#%D0%B0%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
-12. [ссылки на клиенты для подключения](#%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D1%8B)
+0. [Подготовка сервера](#0-%D0%BF%D0%BE%D0%B4%D0%B3%D0%BE%D1%82%D0%BE%D0%B2%D0%BA%D0%B0-%D1%81%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D0%B0)
+1. [Установка панели LucX-UI](#1-%D1%83%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0-%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D0%B8)
+2. [Протокол VLESS + Reality (TCP 443 порт)](#2-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-vless--raw--reality-%D0%BF%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D1%8F)
+3. [Маскировка за 443 портом](#3-%D0%B2%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5-masking)
+4. [Сайта-заглушки (TCP 443 порт) Cover Site](#4-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-cover-site-%D1%81%D0%B0%D0%B9%D1%82-%D0%B7%D0%B0%D0%B3%D0%BB%D1%83%D1%88%D0%BA%D0%B0)
+5. [Перевод протокола VLESS + Reality на маскировку под своим доменом (Self SNI) и перевод панели за 443 порт](#5-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless--raw-%D0%BD%D0%B0-self-sni-reality) <br>
+5.1 [Перевод протокола VLESS + Reality на XHTTP транспорт](#51-%D0%BF%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4-vless--raw-%D0%BD%D0%B0-vless--xhttp--self-sni-reality) 
+6. [Прокси Telegram WEB Proxy (TCP 443 порт)](#6-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-telegram-web-proxy-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
+7. [Протокол AmneziaWG 3.1 (UDP случайный порт)](#7-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-amneziawg-%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D0%B8-31)
+8. [Протокол Hysteria2 (UDP случайный порт)](#8-%D1%81%D0%BE%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5-hysteria2-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
+9. [Вывод трафика через WARP](#9-%D0%B2%D1%8B%D1%85%D0%BE%D0%B4-%D1%87%D0%B5%D1%80%D0%B5%D0%B7-warp)
+10. [Проверка связи](#10-%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0-%D1%81%D0%B2%D1%8F%D0%B7%D0%B8)
+11. [Настройка простого каскада](#%D0%BA%D0%B0%D1%81%D0%BA%D0%B0%D0%B4-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
+12. [Настройка автоматического обновления сервера и панели](#%D0%B0%D0%B2%D1%82%D0%BE%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5-%D0%BE%D0%BF%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE)
+13. [Ссылки на клиенты для подключения](#%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%D1%8B)
 
 ℹ️ Вся инструкция протестирована на Debian 13
 
