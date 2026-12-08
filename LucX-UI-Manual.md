@@ -190,63 +190,6 @@ curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-
 
 Подробнее, что делает скрипт: [readme.md](lucx-node-optimizer/README.md)
 
-### **4. Ставим анти сканер**
-
-Про что скрипт: [RKN-Guard](https://github.com/Flecksis/rkn-guard)
-
-<details>
-     <summary> ⚠️ ИЛИ альтернативный вариант ⚠️ </summary>
-<br>
-
-⬇️⬇️⬇️
-
-Если по каким-то причинам вас не устраивает утилита RKN-Guard, то можно использовать встроенный функционал панели.
-
-
-
-Установите утилиту ipset сейчас:
-```bash
-sudo apt update && sudo apt install -y ipset
-```
-
-Пункт 4 целиком пропустите. А после установки панели и входа в неё в меню панели пункт "Защита от сканеров", добавьте весь список:
-
-```text
-https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list
-https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/antiscanner.list
-https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/skipa.list
-https://raw.githubusercontent.com/C24Be/AS_Network_List/main/blacklists/blacklist.txt
-https://raw.githubusercontent.com/tread-lightly/CyberOK_Skipa_ips/main/lists/skipa_cidr.txt
-https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
-```
-
-И включите защиту от сканеров, переключив переключатель `Включить защиту от сканеров`
-
-⬆️⬆️⬆️
-
-<br>
-</details>
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Flecksis/rkn-guard/master/install.sh | sudo bash -s -- install
-```
-
-Добавьте дополнительный список после установки. Команда `rkn` в терминале, затем выбрать пункт меню 6, потом 1.
-
-Список для добавления:
-
-```bash
-https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
-```
-
-После добавления включите этот список, выберите пункт меню 2, потом 1. 
-
-Перезагрузка
-
-```bash
-reboot
-```
-
 ---
 
 ## 1. Установка панели:
@@ -366,8 +309,62 @@ reboot
 
 ---
 
-## 1.5 Настройки панели (опционально):
+## 1.5 Настройки панели:
 
+⚠️❗ ВАЖНО ❗⚠️
+
+### **Включаем защиту от сканеров**
+
+1️⃣ Открыть в панели раздел меню `Защита от сканеров`
+
+2️⃣ Переключить переключатель `Включить защиту от сканеров`
+
+3️⃣ Нажать кнопку `Сохранить и применить`
+
+ℹ️ По умолчанию список `Источники списков` содержит обновляемые списки IP адресов откуда ведётся сканирование и поиск VPN северов. Защита моментально обрубает попытки соединения с этих адресов, создавай впечатления мёртвого сервера. Список `Whitelist sources` по умолчанию содержит список адресов доступных в режиме "Белых списков", в том числе адреса сотовых операторов для предотвращения обрыва доступа с телефонов.
+
+⚠️ Если вы будете настраивать один из протоколов, который использует в качестве транспорт звонки через VK или подобный, помните, что нужно внести в исключения адреса тех серверов которые используются для связи.
+
+⚠️ В случае, если будет ругать на не установленную утилиту ipset, поставьте её через терминал:
+
+```bash
+sudo apt update && sudo apt install -y ipset
+```
+
+<details>
+     <summary> ⚠️ ИЛИ альтернативный вариант ⚠️ </summary>
+<br>
+
+⬇️⬇️⬇️
+
+Если по каким-то причинам вас не устраивает встроенный функционал панели, то можно использовать утилиту [RKN-Guard](https://github.com/Flecksis/rkn-guard).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Flecksis/rkn-guard/master/install.sh | sudo bash -s -- install
+```
+
+Добавьте дополнительный список после установки. Команда `rkn` в терминале, затем выбрать пункт меню 6, потом 1.
+
+Список для добавления:
+
+```bash
+https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
+```
+
+После добавления включите этот список, выберите пункт меню 2, потом 1. 
+
+Перезагрузка
+
+```bash
+reboot
+```
+
+⬆️⬆️⬆️
+
+<br>
+</details>
+
+---
 
 :rainbow_flag: Флаг страны или любой другой эмодзи в качестве favicon панели:
 <details>
