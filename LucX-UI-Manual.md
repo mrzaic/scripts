@@ -171,7 +171,11 @@ dpkg-reconfigure -plow unattended-upgrades
 
 На вопрос отвечайте "Yes" (просто нажмите `Enter`)
 
-### **2. Запускаем обновление и оптимизацию сервера**
+### **2. Запускаем скрипт обновления и оптимизации сервера**
+
+```bash
+curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
+```
 
 - Обновляет систему и удаляет ненужные пакеты.
 - Устанавливает UFW без включения — для последующей настройки вручную или через панель.
@@ -182,10 +186,6 @@ dpkg-reconfigure -plow unattended-upgrades
 - Увеличивает сетевые очереди до 65 535, буферы — до 16 МБ.
 - Настраивает keepalive, временные порты, обработку закрытых соединений и MTU probing.
 - Увеличивает conntrack до 1 048 576 записей и задаёт тайм-аут TCP-соединения 600 секунд.
-
-```bash
-curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
-```
 
 Подробнее, что делает скрипт: [readme.md](lucx-node-optimizer/README.md)
 
