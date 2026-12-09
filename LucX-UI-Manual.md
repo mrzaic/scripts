@@ -176,6 +176,16 @@ https://github.com/Runnin4ik/dpi-detector - обнаруживает и клас
 ℹ️ Запустите скрипт, укажите свой домен или субдомен, в общем то что у вас в DNS записях ведёт на IP вашего сервера
 
 ```bash
+# 1. Обновляем список пакетов
+apt update
+
+# 2. Устанавливаем необходимые утилиты
+apt install -y curl wget ca-certificates
+
+# 3. Проверяем наличие curl
+curl --version
+
+# 4. Запускаем скрипт смены hostname
 bash <(curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/set-hostname.sh')
 ```
 
