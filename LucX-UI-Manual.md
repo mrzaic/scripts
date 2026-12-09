@@ -523,7 +523,7 @@ Create a distinctive, self-contained static website with three to five HTML page
 4️⃣ На вкладке `Поток`:
    -  выбрать в списке `Транспорт`: `XHTTP`
    -  написать в поле `Хост`: `ваш домен или поддомен`
-   -  написать в поле `Путь`: `/api/v2/client/sync`
+   -  написать в поле `Путь`: `любой_случайный_путь` (перейдите на [сайт](https://www.generaterandom.app/g/url-path-generator), нажмите `Generate URL path`, нажмите `Copy`)
    -  выбрать в списке `Режим`: `stream-up`
    -  включить переключатель `Padding Obfs Mode`
    -  выбрать в списке `Padding Method`: `tokenish`
