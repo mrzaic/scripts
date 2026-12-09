@@ -208,7 +208,7 @@ dpkg -l | grep unattended-upgrades
 dpkg-reconfigure -plow unattended-upgrades
 ```
 
-На вопрос отвечайте "Yes" (просто нажмите `Enter`)
+На вопрос отвечайте `Yes` (выберите `Yes` и нажмите `Enter`)
 
 ### **2. Запускаем скрипт обновления и оптимизации сервера**
 
