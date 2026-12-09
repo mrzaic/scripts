@@ -213,7 +213,7 @@ dpkg-reconfigure -plow unattended-upgrades
 ### **2. Запускаем скрипт обновления и оптимизации сервера**
 
 ```bash
-curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh' | sudo bash -s
+bash <(curl -fL 'https://raw.githubusercontent.com/mrzaic/scripts/refs/heads/main/lucx-node-optimizer/lucx-node-optimizer.sh')
 ```
 
 - Обновляет систему и удаляет ненужные пакеты.
