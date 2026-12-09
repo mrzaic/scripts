@@ -129,6 +129,10 @@ https://habr.com/ru/articles/1117596/ - про блокировки хостер
 
 https://habr.com/ru/articles/1103460/ - Методичка по построению VPN, осень 2026
 
+https://github.com/DanielLavrushin/tspu-docs - про ТСПУ
+
+https://github.com/Runnin4ik/dpi-detector - обнаруживает и классифицирует блокировки сайтов
+
 ---
 
 ⬆️⬆️⬆️
