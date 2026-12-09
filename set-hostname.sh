@@ -2,7 +2,13 @@
 set -Eeuo pipefail
 
 # LucX-UI Hostname Changer
-# Supported: Debian and Ubuntu
+# Debian / Ubuntu
+#
+# Rebuilds the IPv4 part of /etc/hosts:
+# - keeps 127.0.0.1 localhost
+# - removes old provider/public IPv4 hostname mappings
+# - keeps existing comments and IPv6 entries
+# - adds 127.0.1.1 <FQDN> <shortname>
 
 die() {
     echo "ОШИБКА: $*" >&2
@@ -21,9 +27,9 @@ case "${ID:-}" in
     *) die "Поддерживаются только Debian и Ubuntu." ;;
 esac
 
-command -v hostnamectl >/dev/null 2>&1 || die "Не найдена команда hostnamectl."
-command -v awk >/dev/null 2>&1 || die "Не найдена команда awk."
-command -v getent >/dev/null 2>&1 || die "Не найдена команда getent."
+for cmd in hostnamectl hostname awk getent mktemp; do
+    command -v "$cmd" >/dev/null 2>&1 || die "Не найдена необходимая команда: $cmd"
+done
 
 echo "======================================"
 echo "       LucX-UI Hostname Changer"
@@ -35,7 +41,6 @@ read -r -p "Введите домен или субдомен: " name </dev/tty
 name="${name,,}"
 name="${name%.}"
 
-# Проверяем FQDN: минимум две DNS-метки, без IP-адресов.
 if (( ${#name} > 253 )) ||
    [[ ! $name =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
    [[ $name =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
@@ -50,17 +55,17 @@ done
 short="${name%%.*}"
 old_static="$(hostnamectl --static 2>/dev/null || true)"
 old_runtime="$(hostname 2>/dev/null || true)"
-old_file="$(cat /etc/hostname 2>/dev/null || true)"
 
 echo
 echo "Текущий static hostname: ${old_static:-не задан}"
 echo "Текущий runtime hostname: ${old_runtime:-не задан}"
-echo "Имя в /etc/hostname:     ${old_file:-не задан}"
 echo "Новый hostname:          $name"
 echo
-echo "Будут удалены старые строки /etc/hosts, содержащие прежнее"
-echo "полное или короткое имя хоста. Запись 127.0.1.1 будет заменена."
-echo "localhost и стандартные IPv6-записи будут сохранены."
+echo "Будет очищена IPv4-часть /etc/hosts:"
+echo "  - останется 127.0.0.1 localhost"
+echo "  - будут удалены старые IPv4-записи провайдера и другие IPv4 hostname-записи"
+echo "  - будет добавлена 127.0.1.1 $name $short"
+echo "Существующие комментарии и IPv6-записи сохранятся."
 echo
 
 printf 'Продолжить? [Y/n] ' >/dev/tty
@@ -82,44 +87,35 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Удаляем строки старого hostname (включая запись провайдера с публичным IP),
-# удаляем прежние 127.0.1.1 строки и добавляем единственную актуальную запись.
-# Остальные строки, localhost и IPv6-конфигурация сохраняются.
-awk \
-    -v oldfqdn="$old_static" \
-    -v oldfile="$old_file" \
-    -v oldruntime="$old_runtime" \
-    -v oldshort="${old_static%%.*}" '
-    function is_old_alias(value) {
-        return (value != "" &&
-                (tolower(value) == tolower(oldfqdn) ||
-                 tolower(value) == tolower(oldfile) ||
-                 tolower(value) == tolower(oldruntime) ||
-                 tolower(value) == tolower(oldshort)))
-    }
-
+# Сохраняем комментарии, пустые строки и IPv6-записи.
+# Все IPv4 mapping строки удаляем, кроме localhost.
+# Это намеренно удаляет в том числе старую публичную запись хостера.
+awk '
     /^[[:space:]]*#/ { print; next }
-    NF == 0 { print; next }
+    /^[[:space:]]*$/ { print; next }
 
     {
-        # Всегда пересоздаём локальную 127.0.1.1 запись.
-        if ($1 == "127.0.1.1") next
+        ip = $1
 
-        # Удаляем старые hostname-записи, в том числе строки с IP хостера.
-        for (i = 2; i <= NF; i++) {
-            if (is_old_alias($i)) next
+        # IPv6: сохранить строку как есть.
+        if (ip ~ /:/) {
+            print
+            next
         }
 
-        print
-    }
+        # IPv4 localhost: оставить только имя localhost.
+        if (ip == "127.0.0.1") {
+            print "127.0.0.1 localhost"
+            next
+        }
 
-    END {
-        print "127.0.1.1 NEW_HOST NEW_SHORT"
+        # Любые другие IPv4 mapping строки намеренно удаляются.
+        next
     }
-' /etc/hosts | sed \
-    -e "s/127\\.0\\.1\\.1 NEW_HOST NEW_SHORT/127.0.1.1 $name $short/" \
-    > "$hosts_tmp"
+' /etc/hosts > "$hosts_tmp"
 
+# Добавляем единственную актуальную локальную запись hostname.
+printf '127.0.1.1 %s %s\n' "$name" "$short" >> "$hosts_tmp"
 printf '%s\n' "$name" > "$hostname_tmp"
 
 chown --reference=/etc/hosts "$hosts_tmp"
@@ -127,19 +123,18 @@ chmod --reference=/etc/hosts "$hosts_tmp"
 chown --reference=/etc/hostname "$hostname_tmp"
 chmod --reference=/etc/hostname "$hostname_tmp"
 
-# Сначала устанавливаем подготовленные файлы, затем применяем hostname.
+# Устанавливаем файлы и применяем hostname.
 mv "$hosts_tmp" /etc/hosts
 mv "$hostname_tmp" /etc/hostname
 
 if ! hostnamectl set-hostname "$name"; then
-    echo "Не удалось применить hostname через hostnamectl. Восстанавливаю файлы." >&2
+    echo "Не удалось применить hostname. Восстанавливаю исходные файлы." >&2
     cp -a "$backup_dir/hostname" /etc/hostname
     cp -a "$backup_dir/hosts" /etc/hosts
     hostnamectl set-hostname "$old_static" >/dev/null 2>&1 || true
     die "Изменения отменены. Резервная копия: $backup_dir"
 fi
 
-# Явно обновляем runtime hostname для текущей системы.
 hostname "$name"
 
 echo
@@ -157,11 +152,11 @@ echo
 echo "=== /etc/hosts ==="
 cat /etc/hosts
 echo
-echo "=== ПРОВЕРКА ЛОКАЛЬНОГО РАЗРЕШЕНИЯ ==="
+echo "=== ПРОВЕРКА ==="
 getent hosts "$name" || true
 echo
 echo "Резервные копии: $backup_dir"
-echo "Старые hostname-записи из /etc/hosts удалены."
+echo "Старые IPv4-записи, включая записи хостера, удалены из /etc/hosts."
 echo "Перезагрузка не требуется; для обновления приглашения SSH переподключись."
 echo
 echo "ВАЖНО: публичную DNS-запись скрипт не меняет."
