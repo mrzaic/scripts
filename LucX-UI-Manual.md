@@ -1135,6 +1135,34 @@ systemctl start lucx-maintenance.service
 
 # Клиенты
 
+## Рекомендуемые клиенты на сегодняшний день
+
+⚠️ Клиенты рекомендованы с точки зрения простоты использования. Каждый сам может изучить функционал каждого доступного клиента и выбрать наиболее подходящий!
+
+Для протокола VLESS:
+
+- 🤖 Android - [Hiddify](https://play.google.com/store/apps/details?id=app.hiddify.com)
+  - ✅ Есть в магазине или [для Huawei в виде APK](https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk). Одна кнопка для подключения, которая сама выбирает живой и самый быстрый сервер. Есть раздельное туннелирование по стране и приложению.
+
+- 🍎 Apple - [v2RAGE](https://apps.apple.com/ru/app/v2rage/id6761075402)
+  - ✅ Есть в русском регионе магазина. Одна кнопка для подключения, которая сама выбирает живой и самый быстрый сервер. Есть раздельное туннелирование по стране.
+
+- 🖥️ Windows - [Hiddify](https://apps.microsoft.com/detail/9NDGWM32BNXK)
+  - ✅ Есть в магазине Microsoft Store. Одна кнопка для подключения, которая сама выбирает живой и самый быстрый сервер. Есть раздельное туннелирование по стране.
+
+Для протокола AmneziaWG:
+
+- 🤖 Android - [Amnezia VPN](https://play.google.com/store/apps/details?id=org.amnezia.vpn)
+  - ✅ Есть в магазине или [для Huawei в виде APK](https://github.com/amnezia-vpn/amnezia-client/releases/latest). Максимальная совместимость с родным протоколом.
+
+- 🍎 Apple - [AmneziaWG](https://apps.apple.com/ru/app/amneziawg/id6478942365)
+  - ✅ Есть в русском регионе магазина. Максимальная совместимость с родным протоколом.
+
+- 🖥️ Windows - [Amnezia VPN](https://storage.googleapis.com/amnezia/amnezia.org)
+  - ✅ Максимальная совместимость с родным протоколом.
+
+## Остальные клиенты
+
 INCY - https://incy.cc
 
 Hiddify - https://hiddify.com
