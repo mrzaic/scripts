@@ -1139,6 +1139,8 @@ systemctl start lucx-maintenance.service
 
 ⚠️ Клиенты рекомендованы с точки зрения простоты использования. Каждый сам может изучить функционал каждого доступного клиента и выбрать наиболее подходящий!
 
+---
+
 Для протокола VLESS:
 
 - 🤖 Android - [Hiddify](https://play.google.com/store/apps/details?id=app.hiddify.com)
@@ -1149,6 +1151,8 @@ systemctl start lucx-maintenance.service
 
 - 🖥️ Windows - [Hiddify](https://apps.microsoft.com/detail/9NDGWM32BNXK)
   - ✅ Есть в магазине Microsoft Store. Одна кнопка для подключения, которая сама выбирает живой и самый быстрый сервер. Есть раздельное туннелирование по стране.
+
+---
 
 Для протокола AmneziaWG:
 
@@ -1161,6 +1165,7 @@ systemctl start lucx-maintenance.service
 - 🖥️ Windows - [Amnezia VPN](https://storage.googleapis.com/amnezia/amnezia.org)
   - ✅ Максимальная совместимость с родным протоколом.
 
+---
 
 <details>
      <summary> ▶️ остальные клиенты ◀️ </summary>
