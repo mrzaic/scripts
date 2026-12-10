@@ -1161,7 +1161,12 @@ systemctl start lucx-maintenance.service
 - 🖥️ Windows - [Amnezia VPN](https://storage.googleapis.com/amnezia/amnezia.org)
   - ✅ Максимальная совместимость с родным протоколом.
 
-## Остальные клиенты
+
+<details>
+     <summary> ▶️ остальные клиенты ◀️ </summary>
+<br>
+
+⬇️⬇️⬇️
 
 INCY - https://incy.cc
 
@@ -1202,5 +1207,10 @@ DefaultVPN - https://dfvpn.com
 WG Tunnel - https://wgtunnel.com/download
 
 Trust Tunnel - https://trusttunnel.org
+
+⬆️⬆️⬆️
+
+<br>
+</details>
 
 ---
