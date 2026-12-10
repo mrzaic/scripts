@@ -976,7 +976,7 @@ printf 'y\n' | x-ui update
 
 echo "===== Maintenance completed: $(date -Is) ====="
 echo "===== Rebooting server in 10 seconds ====="
-sleep 10
+sleep 60
 systemctl reboot
 EOF
 
@@ -1076,7 +1076,7 @@ systemctl start lucx-maintenance.service
 2. Выполняется `apt-get update` и `apt-get upgrade -y`.
 3. Выполняется `apt-get autoclean`.
 4. Запускается `x-ui update`, ему передаётся подтверждение `y`.
-5. Если все предыдущие команды завершились успешно — пауза 10 секунд и перезагрузка VPS.
+5. Если все предыдущие команды завершились успешно — пауза 1 минуту и перезагрузка VPS.
 
 **Важные замечания:**
 
