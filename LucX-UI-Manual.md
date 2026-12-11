@@ -371,6 +371,24 @@ reboot
 
 ℹ️ По умолчанию список `Источники списков` содержит обновляемые списки IP адресов откуда ведётся сканирование и поиск VPN северов. Защита моментально обрубает попытки соединения с этих адресов, создавай впечатления мёртвого сервера. Список `Whitelist sources` по умолчанию содержит список адресов доступных в режиме "Белых списков", в том числе адреса сотовых операторов для предотвращения обрыва доступа с телефонов.
 
+✅ По умолчанию в `Источники списков` уже добавлены все популярные и известные списки:
+```text
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/government_networks.list
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/antiscanner.list
+https://raw.githubusercontent.com/shadow-netlab/traffic-guard-lists/refs/heads/main/public/skipa.list
+https://raw.githubusercontent.com/C24Be/AS_Network_List/main/blacklists/blacklist.txt
+https://raw.githubusercontent.com/tread-lightly/CyberOK_Skipa_ips/main/lists/skipa_cidr.txt
+https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
+```
+
+❗По умолчанию в `Whitelist sources` уже добавлен один список:
+```text
+https://raw.githubusercontent.com/kort0881/russia-whitelist/main/data/upstream/cidrwhitelist.txt
+```
+❗❗❗Удалите его перед активацией `Включить защиту от сканеров` - данный список содержит большой список адресов❗❗❗
+
+⚠️ Данный список призван убрать проблемы при подключение с некоторых адресов сотовых операторов, но в 90% он не нужен. Если у вас не возникает проблем при подключении с мобильного к живому серверу, то этот список можно не использовать❗
+
 ⚠️ Если вы будете настраивать один из протоколов, который использует в качестве транспорт звонки через VK или подобный, помните, что нужно внести в исключения адреса тех серверов которые используются для связи.
 
 ⚠️ В случае, если панель будет ругаться на не установленную утилиту ipset, поставьте её через терминал:
