@@ -1166,7 +1166,7 @@ echo "===== LucX-UI UPDATE ====="
 printf 'y\n' | x-ui update
 
 echo "===== Maintenance completed: $(date -Is) ====="
-echo "===== Rebooting server in 10 seconds ====="
+echo "===== Rebooting server in 10 minutes ====="
 sleep 600
 systemctl reboot
 EOF
