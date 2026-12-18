@@ -1162,6 +1162,9 @@ DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get upgrade -y
 echo "===== APT AUTOCLEAN ====="
 apt-get autoclean -y
 
+echo "===== Waiting 3 minutes before LucX-UI update ====="
+sleep 180
+
 echo "===== LucX-UI UPDATE ====="
 printf 'y\n' | x-ui update
 
